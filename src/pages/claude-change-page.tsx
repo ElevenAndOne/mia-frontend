@@ -54,9 +54,10 @@ export default function ClaudeChangePage() {
   const load = useCallback(async () => {
     if (!sessionId) return
     try {
-      const res = await apiFetch(
-        `/api/claude-changes/${encodeURIComponent(proposalId)}?session_id=${encodeURIComponent(sessionId)}`
-      )
+      // the session in a header, never the URL (a URL lands in server access logs; audit 30 Nov)
+      const res = await apiFetch(`/api/claude-changes/${encodeURIComponent(proposalId)}`, {
+        headers: { 'X-Session-ID': sessionId },
+      })
       const body = await safeJson<ClaudeChange & { detail?: string }>(res, {} as ClaudeChange)
       if (!res.ok) {
         setError(body.detail || 'Could not load this change.')
