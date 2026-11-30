@@ -3,7 +3,8 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '../../../components/button'
 import { useSession } from '../../../contexts/session-context'
-import { clearTrackerCache, fetchPhaseActuals, type KPIActual } from '../../campaign/services/campaign-tracker-service'
+import { clearTrackerCache, fetchPhaseActuals, fetchUnlinkedAds, type KPIActual } from '../../campaign/services/campaign-tracker-service'
+import { KpiDatesEditor, KpiDatesLine } from '../../campaign/components/kpi-dates'
 import { LinkedContentPanel } from '../../campaigns/components/builder/linked-content-panel'
 import * as api from '../api'
 import type { ResultsKpi } from '../types'
@@ -31,15 +32,21 @@ function AskForTarget({ draft }: { draft: string }) {
 type Pace = 'ahead' | 'on_pace' | 'behind' | 'better' | 'close' | 'worse'
 
 // Same rule as services/campaign_builder/results.pace (tested there).
+// The one rule Mia judges KPIs by everywhere: the home tracker (utils/on-track.ts), the backend
+// (services/kpi_pace.py), Claude, alerts and findings (audit 30 Nov, D26). Counts: behind under 85% of what's due,
+// ahead at 110%. Rates: close within 20% of the target (a cost up to 20% over).
 function pace(actual: number | null, k: ResultsKpi, share: number | null): Pace | null {
   if (actual == null || !k.target) return null
   if (k.rate) {
-    const ratio = k.lower_is_better ? (actual ? k.target / actual : 0) : actual / k.target
-    return ratio >= 1 ? 'better' : ratio >= 0.85 ? 'close' : 'worse'
+    if (k.lower_is_better) {
+      if (!actual) return null // a cost of 0 is nothing spent yet
+      return actual <= k.target ? 'better' : actual <= k.target * 1.2 ? 'close' : 'worse'
+    }
+    return actual >= k.target ? 'better' : actual >= k.target * 0.8 ? 'close' : 'worse'
   }
   if (!share) return null
   const ratio = actual / (k.target * share)
-  return ratio >= 1.1 ? 'ahead' : ratio >= 0.9 ? 'on_pace' : 'behind'
+  return ratio >= 1.1 ? 'ahead' : ratio >= 0.85 ? 'on_pace' : 'behind'
 }
 
 const PACE_STYLE: Record<Pace, { label: string; cls: string }> = {
@@ -73,13 +80,25 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
       // fetchPhaseActuals answers null when the read failed; as data that sat as a row of dashes for 10 minutes with
       // nothing said (sweep 12 Nov), so it is an error here: retried, and shown with a Try again
       queryFn: async () => {
-        const got = await fetchPhaseActuals(sessionId!, tenantId!, campaignId, p.phase)
+        const got = await fetchPhaseActuals(sessionId!, tenantId!, campaignId, p.phase, null, null, undefined, (rows) =>
+          // still refreshing on the server: the fresh numbers replace these when they land
+          qc.setQueryData(['campaign-results-actuals', tenantId, campaignId, p.phase], rows)
+        )
         if (got == null) throw new Error("Couldn't read the platforms for this phase just now.")
         return got
       },
       enabled: fetchable,
       staleTime: 10 * 60 * 1000,
     })),
+  })
+  // Ads that spent in the campaign's dates with no campaign linking them (the tracker's line). Asked whatever the KPIs
+  // show: a campaign with some ads linked still misses the rest (Onvlee 26 Nov: 2 retargeting copies, R5,217, and no
+  // button here because no KPI was blank).
+  const strays = useQuery({
+    queryKey: ['campaign-unlinked-ads', tenantId, campaignId],
+    queryFn: () => fetchUnlinkedAds(sessionId!, tenantId!, campaignId),
+    enabled: fetchable,
+    staleTime: 10 * 60 * 1000,
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -103,6 +122,7 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
   // KPIs with no number only because no ads are linked to the campaign (the server's link_gap): named in one line with
   // the way to link them, here in the studio (docs2/LINK_EXISTING_ADS_PLAN_2026-11-24.md). Until campaigns are pushed
   // from Mia, which links what it pushes by itself.
+  const strayAds = strays.data?.ads ?? []
   const unlinked = [...new Set(actuals.flatMap((a) => ((a.data as KPIActual[] | undefined) ?? []).filter((r) => r.link_gap).map((r) => r.kpi_name)))]
   return (
     <div className="flex flex-col gap-4">
@@ -149,6 +169,19 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
         </div>
       </Card>
 
+      {!unlinked.length && strayAds.length ? (
+        <Card warn className="flex flex-wrap items-center justify-between gap-2">
+          <p className="paragraph-sm text-primary" title={strayAds.map((a) => `${a.label}: ${a.name}`).join('\n')}>
+            {strayAds.length} ad campaign{strayAds.length === 1 ? '' : 's'} spent{' '}
+            {money(strayAds.reduce((t, a) => t + (a.spend || 0), 0), s.currency)} in these dates but{' '}
+            {strayAds.length === 1 ? "isn't" : "aren't"} linked, so {strayAds.length === 1 ? 'its' : 'their'} results
+            don't count here.
+          </p>
+          <Button size="sm" variant="primary" onClick={() => setLinking(true)}>
+            Link ads and posts
+          </Button>
+        </Card>
+      ) : null}
       {unlinked.length ? (
         <Card warn className="flex flex-wrap items-center justify-between gap-2">
           <p className="paragraph-sm text-primary">
@@ -169,6 +202,7 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
           onSaved={() => {
             clearTrackerCache()
             void qc.invalidateQueries({ queryKey: ['campaign-results-actuals', tenantId, campaignId] })
+            void qc.invalidateQueries({ queryKey: ['campaign-unlinked-ads', tenantId, campaignId] })
           }}
         />
       ) : null}
@@ -203,9 +237,10 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
                 {p.kpis.map((k) => {
                   const a = rows.find((r) => r.kpi_name === k.kpi_name)
                   const value = a?.actual_value ?? null
-                  const pc = pace(value, k, s.share_elapsed)
+                  // a KPI with its own counting dates is paced over those (26 Nov 2026)
+                  const pc = pace(value, k, a?.window_share ?? s.share_elapsed)
                   return (
-                    <li key={k.kpi_name} className="rounded-lg border border-secondary bg-primary px-2 py-1.5">
+                    <li key={k.kpi_name} className="group rounded-lg border border-secondary bg-primary px-2 py-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="label-sm text-primary">{k.kpi_name}</span>
                         <span className="paragraph-sm text-primary tabular-nums">
@@ -239,7 +274,22 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
                           <span className="paragraph-xs text-tertiary">{a.blank_reason ?? 'no data for these dates yet'}</span>
                         ) : null}
                         {a?.as_of ? <span className="paragraph-xs text-tertiary">as of {day(a.as_of)}</span> : null}
+                        {a?.kpi_id != null && a.state !== 'manual' ? (
+                          <KpiDatesEditor
+                            sessionId={sessionId!}
+                            tenantId={tenantId!}
+                            campaignId={campaignId}
+                            kpiId={a.kpi_id}
+                            // the KPI's saved dates (on every row), not what this row was counted over
+                            initial={a.kpi_dates ?? {}}
+                            onSaved={() => {
+                              clearTrackerCache()
+                              void qc.invalidateQueries({ queryKey: ['campaign-results-actuals', tenantId, campaignId] })
+                            }}
+                          />
+                        ) : null}
                       </div>
+                      {a ? <KpiDatesLine actual={a} /> : null}
                     </li>
                   )
                 })}

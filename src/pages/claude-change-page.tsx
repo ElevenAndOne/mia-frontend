@@ -83,7 +83,7 @@ export default function ClaudeChangePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: sessionId }),
       })
-      const body = await safeJson<{ detail?: string; status?: string; message?: string; state?: string }>(res, {})
+      const body = await safeJson<{ detail?: string; status?: string; message?: string; state?: string; after?: { publish_mode?: string } }>(res, {})
       if (!res.ok) {
         setError(body.detail || 'That didn’t go through.')
         void load() // expired or changed since: show it as it is now, no dead buttons
@@ -100,7 +100,9 @@ export default function ClaudeChangePage() {
         setDone(
           body.status === 'done'
             ? change?.change?.post
-              ? `Booked. It goes out ${change.change.post.when_local ?? 'at its time'} and shows in Mia’s Posts, where it can be moved or cancelled.`
+              ? body.after?.publish_mode === 'manual'
+                ? `Saved. Mia reminds you ${change.change.post.when_local ?? 'at its time'} to post it yourself; it shows in Mia’s Posts.`
+                : `Booked. It goes out ${change.change.post.when_local ?? 'at its time'} and shows in Mia’s Posts, where it can be moved or cancelled.`
               : 'Done. Mia made the change.'
             : body.status === 'still_running'
               ? 'Mia is still making it. It shows in her change history when it finishes.'
@@ -165,7 +167,8 @@ export default function ClaudeChangePage() {
                   ? 'The post, as Claude wrote it (shown exactly as it would go out):'
                   : 'The change, as Claude proposed it (Claude’s words, shown as written):'}
               </p>
-              <pre className="whitespace-pre-wrap break-words rounded-xl bg-primary border border-secondary p-4 paragraph-sm text-primary max-h-80 overflow-auto font-sans">
+              {/* never a scroll box: the whole change shows above the Yes (audit 30 Nov, C20) */}
+              <pre className="whitespace-pre-wrap break-words rounded-xl bg-primary border border-secondary p-4 paragraph-sm text-primary font-sans">
                 {post ? clean(post.text) : clean(change.summary)}
                 {change.change?.note?.text ? `\n\nThe note: ${clean(change.change.note.text)}` : ''}
                 {change.change?.fact?.text ? `\n\nThe fact: ${clean(change.change.fact.text)}` : ''}
@@ -189,7 +192,11 @@ export default function ClaudeChangePage() {
             {!open && !done ? (
               <p className="paragraph-sm text-secondary">
                 {change.state === 'used'
-                  ? `This change was ${change.result?.status === 'completed' ? 'made' : 'tried'}${change.result?.yes_by === 'panel' ? ' from the panel in Claude' : ''}.`
+                  ? change.result?.status === 'completed'
+                    ? `This change was made${change.result?.yes_by === 'panel' ? ' from the panel in Claude' : ''}.`
+                    : change.result?.status === 'failed'
+                      ? `Mia couldn’t make this change: ${change.result?.message || 'see her change history.'}`
+                      : 'Mia is still making this change. It shows in her change history when it finishes.'
                   : change.state === 'cancelled'
                     ? 'This change was declined. Nothing was changed.'
                     : 'This proposal has expired. Ask Claude to propose it again if you still want it.'}

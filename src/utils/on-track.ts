@@ -38,7 +38,8 @@ export function rateMetricStatus(
 /**
  * Returns true (on track), false (off track), or null (not started / no data).
  * Only used for cumulative metrics — paced against elapsed campaign fraction
- * with a 15% tolerance buffer.
+ * with a 15% tolerance buffer. The same numbers as the backend's one rule (services/kpi_pace.py) and the
+ * Results tab: change them together.
  */
 export function isOnTrack(
   kpiName: string,
