@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useBuild } from './use-build'
 import { chatCards, type Pending } from './pending'
@@ -90,6 +90,15 @@ export function HomeCampaignCards({
   }, [replies, refetch])
 
   const cards = chatCards(build.state?.pending ?? [])
+  // what the last press did, said until the next reply (browser test 30 Nov: the card just vanished on Apply)
+  const [done, setDone] = useState<{ text: string; at: number } | null>(null)
+  const press = (verb: 'Applied' | 'Not now', act: (id: string) => Promise<unknown>) => async (id: string) => {
+    const card = cards.find((p) => p.id === id)
+    const out = await act(id)
+    if (out !== undefined) setDone({ text: `${verb}: ${card?.summary.join(' · ') ?? 'the change'}`, at: replies })
+  }
+  const said = done && done.at === replies ? done.text : null
+
   const cardError = (id: string) =>
     build.error && (build.errorAt === `apply:${id}` || build.errorAt === `drop:${id}`) ? build.error : null
   // a card refused and gone from the list still says why
@@ -97,17 +106,18 @@ export function HomeCampaignCards({
     build.error && /^(apply|drop):/.test(build.errorAt ?? '') && !cards.some((p) => build.errorAt?.endsWith(`:${p.id}`))
       ? build.error
       : null
-  if (!cards.length && !orphanError) return null
+  if (!cards.length && !orphanError && !said) return null
   return (
     <div className="mb-6 flex flex-col gap-3">
       <PendingCardList
         pending={cards}
         busy={build.busy}
         cardError={cardError}
-        onApply={build.applyChange}
-        onDrop={build.dropChange}
+        onApply={press('Applied', build.applyChange)}
+        onDrop={press('Not now', build.dropChange)}
         campaignName={campaignName}
       />
+      {said ? <p className="paragraph-sm text-secondary [overflow-wrap:anywhere]">{said}</p> : null}
       {orphanError ? (
         <p role="alert" className="rounded-lg border border-error bg-error-primary px-3 py-2 paragraph-sm text-error">
           {orphanError}
