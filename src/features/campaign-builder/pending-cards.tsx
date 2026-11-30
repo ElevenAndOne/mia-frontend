@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useBuild } from './use-build'
 import { chatCards, type Pending } from './pending'
+import { clearTrackerCache } from '../campaign/services/campaign-tracker-service'
 
 /** Mia's waiting changes, each with Apply / Not now. The campaign page's chat and the home chat (with a builder
  *  campaign picked in the KPI table, 27 Nov) show the same cards. */
@@ -77,11 +78,14 @@ export function HomeCampaignCards({
   campaignId,
   campaignName,
   replies,
+  onDates,
 }: {
   campaignId: string
   campaignName: string
   // the chat's message count: a new reply reads the cards again
   replies: number
+  // the campaign's dates after an Apply (an extension moves them)
+  onDates?: (start: string | null, end: string | null) => void
 }) {
   const build = useBuild(campaignId, { kpis: false })
   const { refetch } = build
@@ -95,7 +99,18 @@ export function HomeCampaignCards({
   const press = (verb: 'Applied' | 'Not now', act: (id: string) => Promise<unknown>) => async (id: string) => {
     const card = cards.find((p) => p.id === id)
     const out = await act(id)
-    if (out !== undefined) setDone({ text: `${verb}: ${card?.summary.join(' · ') ?? 'the change'}`, at: replies })
+    if (out === undefined) return
+    // the card's first line, and how many more (a targets or file card has many; all of them read as a wall)
+    const lines = card?.summary ?? []
+    const more = lines.length > 1 ? ` (and ${lines.length - 1} more)` : ''
+    setDone({ text: `${verb}: ${lines[0] ?? 'the change'}${more}`, at: replies })
+    if (verb === 'Applied') {
+      // the change may move the campaign's dates, phases or targets: the chat's date chip follows now, and the KPI
+      // table reads the campaign afresh when it shows again, not from its saved copy (browser test 30 Nov)
+      clearTrackerCache()
+      const c = (await build.refetch()).data?.campaign
+      if (c) onDates?.(c.start_date, c.end_date)
+    }
   }
   const said = done && done.at === replies ? done.text : null
 

@@ -668,6 +668,7 @@ export const ChatView = ({
                       campaignId={activeCampaign.campaignId}
                       campaignName={activeCampaign.campaignName}
                       replies={messages.length}
+                      onDates={(startDate, endDate) => handleCampaignChange({ ...activeCampaign, startDate, endDate })}
                     />
                   ) : null}
 
