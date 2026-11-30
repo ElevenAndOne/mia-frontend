@@ -460,6 +460,10 @@ export interface StudioJob {
   // not sent yet: who in the client's pod Mia suggests (skills that fit, most room in its sprint; 24 Nov). The studio
   // assigns in Flex; null when Flex didn't say who is free or the job has no due date in a known sprint
   maker?: StudioMaker | null
+  // who the PM put on the job in the chat, as Flex knows them: goes to Flex with it, and Mia suggests nobody else (30 Nov)
+  assignees?: { email: string; name: string }[]
+  // general work (channel "other"): nothing to design or launch, so no Drive folder and no files to wait for
+  no_files?: boolean
 }
 
 export interface StudioMaker {
@@ -602,7 +606,8 @@ export interface LaunchJob {
   // elsewhere: a job worked outside Flex (in ClickUp, or made before the campaign moved), marked live by hand (18 Nov)
   route: 'meta' | 'google' | 'schedule' | 'manual' | 'elsewhere'
   manual_where: string
-  state: 'in_studio' | 'ready' | 'taken_in' | 'launched' | 'cancelled' | 'elsewhere'
+  // done: general work (no files) that Flex has finished; nothing to check, take in or launch
+  state: 'in_studio' | 'ready' | 'taken_in' | 'launched' | 'done' | 'cancelled' | 'elsewhere'
   stage_label?: string | null
   ready_at?: string | null
   // measured: each file's size and the placement it fits, read once when it came back from Flex (step 8, 16 Nov)

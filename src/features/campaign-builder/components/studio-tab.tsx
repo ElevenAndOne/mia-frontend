@@ -435,7 +435,7 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
                 <th className="py-2 pr-2">Type</th>
                 <th className="py-2 pr-2 text-right">Credits</th>
                 <th className="py-2 pr-2">Due</th>
-                <th className="py-2 pr-4">Mia suggests</th>
+                <th className="py-2 pr-4">Who</th>
               </tr>
             </thead>
             <tbody>
@@ -676,12 +676,17 @@ function UnsentRow({ j, disabled, onChange }: {
         {day(j.due_date)}
       </td>
       <td className="py-2 pr-4 text-secondary">
-        {j.maker ? (
+        {j.assignees?.length ? (
+          <span className="block truncate text-primary" title={`Put on the job by the PM: ${j.assignees.map((p) => p.name).join(', ')}. Goes to Flex with it.`}>
+            {j.assignees.map((p) => p.name.split(' ')[0]).join(', ')}
+          </span>
+        ) : j.maker ? (
           <span
             className="block truncate"
             title={`Mia's suggestion from Flex's team plan: ${j.maker.has_skill ? `has ${j.maker.skill.replace('_', ' ')}` : `no one in the pod has ${j.maker.skill.replace('_', ' ')}`}, ${num(j.maker.free_after)} credits free after this job${j.maker.over ? ': the person with the most room for this kind of work, and they would be over' : ''}. The studio assigns in Flex.`}
           >
             {j.maker.name.split(' ')[0]}
+            <span className="text-tertiary"> · Mia suggests</span>
             {j.maker.over ? <span className="text-utility-warning-700"> (full)</span> : null}
           </span>
         ) : (
@@ -700,6 +705,8 @@ function placedStatus(j: StudioJob, launch?: LaunchJob): { label: string; tone: 
     return { label: how === 'scheduled' ? 'Scheduled' : how === 'manual' ? 'Launched' : how === 'clickup' ? 'Live (ClickUp)' : 'Pushed, paused', tone: 'text-utility-success-700' }
   }
   if (launch?.state === 'cancelled') return { label: 'Cancelled', tone: 'text-tertiary' }
+  // general work the studio has finished: nothing to check or launch
+  if (launch?.state === 'done') return { label: 'Done', tone: 'text-utility-success-700' }
   // complete on Drive, not signed off in Flex (C2): the row's one button takes the files in anyway
   if (j.delivery?.waiting_flex && launch?.state !== 'taken_in')
     return { label: 'Files in, waiting for Flex sign-off', tone: 'text-utility-warning-700', action: 'Use them anyway' }
@@ -787,7 +794,7 @@ function JobDetail({ j, launch, campaignId, onDone, busy, onWithdraw, onCancel }
           </Button>
         </div>
       ) : null}
-      {launch && launch.state !== 'in_studio' ? <JobCard j={launch} campaignId={campaignId} onDone={onDone} bare /> : null}
+      {launch && launch.state !== 'in_studio' && launch.state !== 'done' ? <JobCard j={launch} campaignId={campaignId} onDone={onDone} bare /> : null}
       <div className="flex flex-col gap-1 paragraph-xs text-tertiary">
         <p>
           {phaseTag(j.phase)}{channelLabel(j.channel)}
