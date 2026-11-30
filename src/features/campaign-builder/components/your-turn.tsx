@@ -236,16 +236,29 @@ export function YourTurn({ items, footer }: { items: TurnItem[]; footer?: ReactN
 
 // A list worked through one at a time, "1 of 3" with Back and Next (local test 4, 30 Oct: three findings and three notes
 // at once read as a wall). Each entry is whole on its own; the counter says how many are left.
-export function OneAtATime({ entries, noun = 'item' }: { entries: { key: string; node: ReactNode }[]; noun?: string }) {
+export function OneAtATime({
+  entries,
+  noun = 'item',
+  numbers,
+  total,
+}: {
+  entries: { key: string; node: ReactNode }[]
+  noun?: string
+  // where each entry stands in the whole list when finished ones have left it (Targets: a phase whose targets are all
+  // set leaves, so the next read "Phase 1 of 3" instead of "Phase 2 of 4", e2e 30 Nov)
+  numbers?: number[]
+  total?: number
+}) {
   const [at, setAt] = useState(0)
   if (!entries.length) return null
   const i = Math.min(at, entries.length - 1)
+  const shownTotal = total ?? entries.length
   return (
     <div className="flex flex-col gap-2">
-      {entries.length > 1 ? (
+      {shownTotal > 1 ? (
         <div className="flex items-center justify-between gap-2 paragraph-xs text-tertiary">
           <span className="tabular-nums">
-            {noun} {i + 1} of {entries.length}
+            {noun} {numbers?.[i] ?? i + 1} of {shownTotal}
           </span>
           <span className="flex items-center gap-3">
             <button type="button" disabled={i === 0} onClick={() => setAt(i - 1)} className="underline disabled:opacity-40 disabled:no-underline">
