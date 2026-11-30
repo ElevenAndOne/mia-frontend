@@ -112,10 +112,11 @@ export function useLinkedContent(campaignId: string, enabled: boolean) {
                 id,
                 name: byId.get(id)?.name ?? id,
               })),
-              // A suggestion the user unticked is a decision, not an omission — record it
-              // so next week's review doesn't propose the same thing again.
+              // A suggestion — or something already linked — the user unticked is a decision, not an
+              // omission: record it so it doesn't come back pre-ticked and next week's review doesn't
+              // propose it again. (An unlinked item used to reappear ticked, so the save looked lost.)
               dismissed: ch.candidates
-                .filter((c) => c.suggested && !picked.has(c.id))
+                .filter((c) => (c.suggested || c.linked) && !picked.has(c.id))
                 .map((c) => ({ id: c.id, name: c.name })),
             })
           }

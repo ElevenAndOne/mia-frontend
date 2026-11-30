@@ -172,7 +172,7 @@ export interface KPIActual {
   kpi_id?: number | null
   kpi_dates?: { count_from: string | null; count_to: string | null; compare_from: string | null; compare_to: string | null } | null
   count_window?: [string, string] | null
-  // the dates this number covers (its phase's, else the campaign's), the span it's paced over, and the day a phase
+  // the dates this number covers (campaign start to date), the span it's paced over (the campaign's), and the day a phase
   // that hasn't started begins (27 Nov 2026)
   window?: [string, string] | null
   pace_window?: [string, string] | null

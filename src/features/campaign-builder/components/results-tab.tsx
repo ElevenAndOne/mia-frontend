@@ -32,15 +32,21 @@ function AskForTarget({ draft }: { draft: string }) {
 type Pace = 'ahead' | 'on_pace' | 'behind' | 'better' | 'close' | 'worse'
 
 // Same rule as services/campaign_builder/results.pace (tested there).
+// The one rule Mia judges KPIs by everywhere: the home tracker (utils/on-track.ts), the backend
+// (services/kpi_pace.py), Claude, alerts and findings (audit 30 Nov, D26). Counts: behind under 85% of what's due,
+// ahead at 110%. Rates: close within 20% of the target (a cost up to 20% over).
 function pace(actual: number | null, k: ResultsKpi, share: number | null): Pace | null {
   if (actual == null || !k.target) return null
   if (k.rate) {
-    const ratio = k.lower_is_better ? (actual ? k.target / actual : 0) : actual / k.target
-    return ratio >= 1 ? 'better' : ratio >= 0.85 ? 'close' : 'worse'
+    if (k.lower_is_better) {
+      if (!actual) return null // a cost of 0 is nothing spent yet
+      return actual <= k.target ? 'better' : actual <= k.target * 1.2 ? 'close' : 'worse'
+    }
+    return actual >= k.target ? 'better' : actual >= k.target * 0.8 ? 'close' : 'worse'
   }
   if (!share) return null
   const ratio = actual / (k.target * share)
-  return ratio >= 1.1 ? 'ahead' : ratio >= 0.9 ? 'on_pace' : 'behind'
+  return ratio >= 1.1 ? 'ahead' : ratio >= 0.85 ? 'on_pace' : 'behind'
 }
 
 const PACE_STYLE: Record<Pace, { label: string; cls: string }> = {
@@ -58,13 +64,6 @@ const POINTS: [string, string][] = [
   ['what_to_repeat', 'Do again'],
   ['what_to_avoid', 'Avoid next time'],
 ]
-
-// "16 – 31 Oct" when the phase counts over its own dates, not the campaign's
-function phaseDates(w: [string, string] | null | undefined, start?: string | null, end?: string | null): string {
-  if (!w || (w[0] === start && w[1] === end)) return ''
-  const f = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-  return `${f(w[0])} – ${f(w[1])}`
-}
 
 export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: string; approved: boolean; bpo?: boolean }) {
   const { sessionId, activeWorkspace } = useSession()
@@ -217,11 +216,7 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
             <section key={p.phase} className="rounded-xl border border-secondary bg-secondary p-3 flex flex-col gap-2">
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="subheading-md text-primary">{p.phase}</h3>
-                <span className="paragraph-xs text-tertiary">
-                  {/* a phase with its own dates counts only those (27 Nov 2026): say which */}
-                  {phaseDates(rows[0]?.pace_window, s.start_date, s.end_date)}
-                  {p.budget != null ? `${phaseDates(rows[0]?.pace_window, s.start_date, s.end_date) ? ' · ' : ''}${money(p.budget, s.currency)}` : ''}
-                </span>
+                <span className="paragraph-xs text-tertiary">{p.budget != null ? money(p.budget, s.currency) : ''}</span>
               </div>
               {loading ? <p className="paragraph-xs text-tertiary">Reading the platforms… (up to a minute)</p> : null}
               {failed ? (

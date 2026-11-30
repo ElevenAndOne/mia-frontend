@@ -98,7 +98,7 @@ function formatActual(actual: KPIActual): string {
   if (actual.actual_value === null || actual.actual_value === undefined) {
     // pending = the number is being fetched in the background right now (26 Nov 2026).
     if (actual.pending) return 'Updating…'
-    // its phase starts later (27 Nov 2026): no number yet, and never "ahead" on numbers from before it
+    // its phase starts after today: no number yet, and never "ahead" on numbers from before it
     if (actual.starts_on)
       return `Starts ${new Date(`${actual.starts_on}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
     // 'none' = nothing is wired to this KPI — say so instead of a dash that reads
@@ -823,7 +823,7 @@ export function RaceCampaignTracker({
                 actual.actual_value >= actual.target_numeric
 
               const overPct = actual ? overPerformPct(actual) : null
-              // a KPI is paced over its own counting dates (26 Nov 2026), else its phase's dates (27 Nov 2026)
+              // a KPI is paced over its own counting dates (26 Nov 2026), else the campaign's (pace_window)
               const own = actual?.count_window ?? actual?.pace_window ?? null
               const paceStart = own ? own[0] : campaign.start_date
               const paceEnd = own ? own[1] : campaign.end_date
