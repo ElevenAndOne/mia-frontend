@@ -1,8 +1,14 @@
-import { apiFetch } from '../../../utils/api'
-import type { GoldAnalysisPayload, GoldCampaignEvidence, GoldTopPost, StructuredGoldReport } from '../components/gold-report/types'
+import { apiFetch, safeJson } from '../../../utils/api'
+import type {
+  GoldAnalysisPayload,
+  GoldCampaignEvidence,
+  GoldTopPost,
+  StructuredGoldReport,
+} from '../components/gold-report/types'
 
 export interface GoldInsightsResponse {
   success: boolean
+  job_id?: number
   status: 'no_data' | 'triggered' | 'running' | 'completed' | 'failed'
   summary: string | null
   // Structured rendition for the designed report page; null while the backend
@@ -25,36 +31,49 @@ export interface GoldInsightsResponse {
   refresh_in_progress?: boolean
 }
 
-export const fetchGoldInsights = async (sessionId: string): Promise<GoldInsightsResponse> => {
-  const response = await apiFetch('/api/gold-insights/', {
+export interface GoldArchivedReport {
+  job_id: number
+  created_at: string
+  summary: string | null
+  report: Pick<StructuredGoldReport, 'competitor_landscape'> | null
+  analysis: GoldAnalysisPayload
+}
+
+interface GoldHistoryPage {
+  analyses: GoldArchivedReport[]
+  next_offset: number | null
+}
+
+async function postGold<T>(
+  path: string,
+  sessionId: string,
+  tenantId?: string,
+  signal?: AbortSignal
+): Promise<T> {
+  const response = await apiFetch(`/api/gold-insights/${path}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Session-ID': sessionId,
-    },
-    body: JSON.stringify({ session_id: sessionId }),
+    headers: { 'Content-Type': 'application/json', 'X-Session-ID': sessionId },
+    body: JSON.stringify({ session_id: sessionId, tenant_id: tenantId }),
+    signal,
   })
-
   if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`)
+    const body = await safeJson<{ detail?: unknown } | null>(response, null)
+    throw new Error(
+      typeof body?.detail === 'string' ? body.detail : `HTTP error! status: ${response.status}`
+    )
   }
-
   return response.json()
 }
 
-export const triggerGoldRefresh = async (sessionId: string): Promise<GoldInsightsResponse> => {
-  const response = await apiFetch('/api/gold-insights/refresh', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Session-ID': sessionId,
-    },
-    body: JSON.stringify({ session_id: sessionId }),
-  })
+export const fetchGoldInsights = (sessionId: string, tenantId?: string) =>
+  postGold<GoldInsightsResponse>('', sessionId, tenantId)
 
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`)
-  }
+export const triggerGoldRefresh = (sessionId: string, tenantId?: string) =>
+  postGold<{ status: 'triggered' }>('refresh', sessionId, tenantId)
 
-  return response.json()
-}
+export const fetchGoldHistory = (
+  sessionId: string,
+  tenantId: string | undefined,
+  offset: number,
+  signal: AbortSignal
+) => postGold<GoldHistoryPage>(`history?limit=10&offset=${offset}`, sessionId, tenantId, signal)

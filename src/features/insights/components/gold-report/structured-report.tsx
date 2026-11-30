@@ -1,3 +1,5 @@
+import { ReportSection } from './report-section'
+import { ReportHeader } from './report-header'
 import { useRef, useState } from 'react'
 import { ChatMarkdown } from '../../../../components/chat-markdown'
 import { ActionRecommendationRows } from './action-recommendations'
@@ -20,29 +22,8 @@ import type {
 } from './types'
 import './gold-report.css'
 
-// Section eyebrow with an optional count — plain language over report jargon.
-const Section = ({
-  label,
-  count,
-  children,
-  sectionRef,
-}: {
-  label: string
-  count?: number
-  children: React.ReactNode
-  sectionRef?: React.Ref<HTMLElement>
-}) => (
-  <section ref={sectionRef} className="scroll-mt-4">
-    <p className="gr-eyebrow mb-2">
-      {label}
-      {count != null && ` · ${count}`}
-    </p>
-    {children}
-  </section>
-)
-
 interface StructuredReportProps {
-  report: StructuredGoldReport
+  report: Partial<StructuredGoldReport>
   /** Heading — swaps for the organic tier. */
   title?: string
   /** One line explaining why this tier, so an organic report doesn't read as a
@@ -56,6 +37,7 @@ interface StructuredReportProps {
   analysis?: GoldAnalysisPayload | null
   /** The whole written report (markdown) — shown in full under "Full summary". */
   summary?: string | null
+  archiveLabel?: string
 }
 
 /**
@@ -76,8 +58,15 @@ export const StructuredReport = ({
   campaignEvidence,
   analysis,
   summary,
+  archiveLabel,
 }: StructuredReportProps) => {
-  const { executive_summary, insights, recommendations, deliverables, email_digest } = report
+  const {
+    executive_summary,
+    insights = [],
+    recommendations = [],
+    deliverables = [],
+    email_digest,
+  } = report
   const competitorLandscape = report.competitor_landscape
   const competitorChanges = analysis?.competitor_findings ?? []
   const [expandAll, setExpandAll] = useState<boolean | undefined>(undefined)
@@ -89,129 +78,99 @@ export const StructuredReport = ({
   const actionRecs = analysis?.action_recommendations ?? []
   // "Read the full summary" from the at-a-glance card: open the full report and go to it.
   const fullSummaryRef = useRef<HTMLElement>(null)
-  const [fullSummaryOpen, setFullSummaryOpen] = useState(0)
+  const [fullSummaryOpen, setFullSummaryOpen] = useState(archiveLabel ? 1 : 0)
   const openFullSummary = () => {
     setFullSummaryOpen((n) => n + 1)
-    fullSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    fullSummaryRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
   }
 
   return (
     <div className="gold-report space-y-7">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1
-            className="flex items-center gap-2.5 text-[1.5rem] leading-8 font-semibold tracking-[-0.01em]"
-            style={{ color: 'var(--gr-heading)' }}
-          >
-            <svg
-              className="w-5 h-5 shrink-0"
-              viewBox="0 0 20 20"
-              fill="#f0a63e"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path d="M10 2L12.39 7.26L18 8.27L14 12.14L14.76 18L10 15.27L5.24 18L6 12.14L2 8.27L7.61 7.26L10 2Z" />
-            </svg>
-            {title}
-          </h1>
-          {subtitle && (
-            <p
-              className="text-[0.8125rem] leading-[1.1875rem] max-w-[68ch]"
-              style={{ color: 'var(--gr-muted)' }}
-            >
-              {subtitle}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => setExpandAll((v) => !v)}
-          className="text-[0.75rem] font-semibold px-3 py-1.5 rounded-full"
-          style={{
-            color: 'var(--gr-purple-text)',
-            backgroundColor: 'var(--gr-purple-tint)',
-          }}
-        >
-          {expandAll ? 'Collapse all' : 'Expand all'}
-        </button>
-      </div>
+      <ReportHeader
+        title={archiveLabel ?? title}
+        subtitle={subtitle}
+        expanded={Boolean(expandAll)}
+        toggleExpandAll={() => setExpandAll((value) => !value)}
+      />
 
       <StaleFeedsBanner feeds={staleFeeds} />
 
       {email_digest ? (
         <AtAGlance digest={email_digest} onReadFull={openFullSummary} />
-      ) : (
-        // Reports structured before the digest existed still get a summary.
+      ) : executive_summary ? (
         <ExecSummary summary={executive_summary} />
-      )}
+      ) : null}
 
       {actionRecs.length > 0 ? (
-        <Section label="Do this next" count={actionRecs.length}>
+        <ReportSection label="Do this next" count={actionRecs.length}>
           <ActionRecommendationRows
             recommendations={actionRecs}
             currency={analysis?.diagnostics?.currency_iso}
             forceOpen={expandAll}
           />
-        </Section>
+        </ReportSection>
       ) : (
         recommendations.length > 0 && (
-          <Section label="Do this next" count={recommendations.length}>
+          <ReportSection label="Do this next" count={recommendations.length}>
             <RecommendationRows recommendations={recommendations} forceOpen={expandAll} />
-          </Section>
+          </ReportSection>
         )
       )}
 
       {topPosts.length > 0 && (
-        <Section label="The posts behind the numbers">
+        <ReportSection label="The posts behind the numbers">
           <TopPosts posts={topPosts} />
-        </Section>
+        </ReportSection>
       )}
 
       {campaignEvidence && campaignEvidence.campaigns.length > 0 && (
-        <Section label="The campaigns behind the numbers">
+        <ReportSection label="The campaigns behind the numbers">
           <CampaignEvidence evidence={campaignEvidence} />
-        </Section>
+        </ReportSection>
       )}
 
       {measuredDrivers.length > 0 && (
         // Each card carries its own count: the rows split by unit across up to three cards.
-        <Section label="The numbers behind the ranking">
+        <ReportSection label="The numbers behind the ranking">
           <MeasuredDrivers rows={measuredDrivers} />
-        </Section>
+        </ReportSection>
       )}
 
       {creativeFindings.length > 0 && (
-        <Section label="What your own ads show" count={creativeFindings.length}>
+        <ReportSection label="What your own ads show" count={creativeFindings.length}>
           <CreativeFindings
             findings={creativeFindings}
             currency={analysis?.diagnostics?.currency_iso}
           />
-        </Section>
+        </ReportSection>
       )}
 
       {(competitorLandscape?.brands?.length || competitorChanges.length > 0) && (
-        <Section
+        <ReportSection
           label="What your competitors are saying"
           count={competitorLandscape?.brands?.length || undefined}
         >
           <CompetitorLandscape landscape={competitorLandscape} changes={competitorChanges} />
-        </Section>
+        </ReportSection>
       )}
 
       {insights.length > 0 && (
-        <Section label="What's driving performance" count={insights.length}>
+        <ReportSection label="What's driving performance" count={insights.length}>
           <InsightRows insights={insights} forceOpen={expandAll} />
-        </Section>
+        </ReportSection>
       )}
 
       {deliverables.length > 0 && (
-        <Section label="Content to make" count={deliverables.length}>
+        <ReportSection label="Content to make" count={deliverables.length}>
           <DeliverableRows deliverables={deliverables} forceOpen={expandAll} />
-        </Section>
+        </ReportSection>
       )}
 
-      {email_digest && (
-        <Section label="Full summary" sectionRef={fullSummaryRef}>
+      {(email_digest || (archiveLabel && summary)) && (
+        <ReportSection label="Full summary" sectionRef={fullSummaryRef}>
           <div className="gr-card overflow-hidden">
             <CollapsibleRow
               title="Read the full written report"
@@ -219,13 +178,16 @@ export const StructuredReport = ({
               openSignal={fullSummaryOpen}
             >
               {summary ? (
-                <ChatMarkdown content={summary} className="paragraph-sm text-secondary leading-relaxed" />
-              ) : (
+                <ChatMarkdown
+                  content={summary}
+                  className="paragraph-sm text-secondary leading-relaxed"
+                />
+              ) : executive_summary ? (
                 <ExecSummary summary={executive_summary} showNextSteps={false} />
-              )}
+              ) : null}
             </CollapsibleRow>
           </div>
-        </Section>
+        </ReportSection>
       )}
     </div>
   )
