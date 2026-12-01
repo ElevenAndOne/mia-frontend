@@ -5,7 +5,7 @@ import { Button } from '../../../components/button'
 import { useSession } from '../../../contexts/session-context'
 import { CopyButton } from './copy-button'
 import * as api from '../api'
-import type { LaunchJob, StudioChangeRequest, StudioDelivery, StudioDrive, StudioIdea, StudioJob, StudioState, StudioTeam } from '../types'
+import type { LaunchJob, StudioChangeRequest, StudioDelivery, StudioDrive, StudioIdea, StudioJob, StudioState, StudioSuggestion, StudioTeam } from '../types'
 import { JobCard } from './launch-tab'
 import { Card, NeedsYou, channelLabel, day, num, phaseTag } from './parts'
 import { AskMia, PrimaryAction, YourTurn, askMia, type TurnItem } from './your-turn'
@@ -492,6 +492,9 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
                             onDone={reloadLaunch}
                             busy={busy}
                             onWithdraw={(r) => act(`withdraw-${r.mia_request_id}`, () => api.withdrawChangeRequest(...ids, r.mia_request_id))}
+                            onSuggestion={(sg, use) =>
+                              act(`suggest-${j.asset_id}-${sg.field}`, () => api.decideFlexSuggestion(...ids, j.asset_id, sg.field, use))
+                            }
                             onCancel={() => {
                               if (!window.confirm(`Cancel ${j.name} in Flex? Its credits go back, and Mia takes it off the plan.`)) return
                               void act(`cancel-${j.asset_id}`, () => api.cancelInFlex(...ids, j.asset_id, sender), () => void reloadLaunch())
@@ -739,6 +742,7 @@ function PlacedRow({ j, launch, open, onToggle, onUseFiles, using }: {
   const useFiles = st.action === 'Use them anyway' && onUseFiles
   const warn = j.clickup?.state === 'archived' || j.clickup?.state === 'deleted' || !!j.clickup_not_linked
     || (j.change_requests ?? []).some((r) => r.status === 'declined' || r.status === 'refused')
+    || !!j.flex_suggestions?.length // Flex has different words for one of Mia's fields (J1)
   return (
     <tr id={`row-${j.asset_id}`} className="border-t border-secondary scroll-mt-24">
       <td className="py-2 pl-4 pr-2">
@@ -773,13 +777,14 @@ function PlacedRow({ j, launch, open, onToggle, onUseFiles, using }: {
 
 // What opens under a sent job: its launch work first when it has some, then the reference (codes, names and link tags,
 // its Drive folder, changes asked of the studio, its task in Flex or ClickUp).
-function JobDetail({ j, launch, campaignId, onDone, busy, onWithdraw, onCancel }: {
+function JobDetail({ j, launch, campaignId, onDone, busy, onWithdraw, onSuggestion, onCancel }: {
   j: StudioJob
   launch?: LaunchJob
   campaignId: string
   onDone: () => Promise<void>
   busy: string | null
   onWithdraw: (r: StudioChangeRequest) => void
+  onSuggestion?: (s: StudioSuggestion, use: boolean) => void
   onCancel?: () => void
 }) {
   const inFlex = !!j.flex.task_id
@@ -795,6 +800,9 @@ function JobDetail({ j, launch, campaignId, onDone, busy, onWithdraw, onCancel }
         </div>
       ) : null}
       {launch && launch.state !== 'in_studio' && launch.state !== 'done' ? <JobCard j={launch} campaignId={campaignId} onDone={onDone} bare /> : null}
+      {j.flex_suggestions?.length && onSuggestion ? (
+        <Suggestions jobId={j.asset_id} items={j.flex_suggestions} onDecide={onSuggestion} busy={busy} />
+      ) : null}
       <div className="flex flex-col gap-1 paragraph-xs text-tertiary">
         <p>
           {phaseTag(j.phase)}{channelLabel(j.channel)}
@@ -837,6 +845,35 @@ function JobDetail({ j, launch, campaignId, onDone, busy, onWithdraw, onCancel }
           ) : null}
         </p>
       </div>
+    </div>
+  )
+}
+
+// One of Mia's words edited in Flex (J1, 1 Dec): Mia keeps hers until the PM takes Flex's. One line per field.
+function Suggestions({ jobId, items, onDecide, busy }: {
+  jobId: string
+  items: StudioSuggestion[]
+  onDecide: (s: StudioSuggestion, use: boolean) => void
+  busy: string | null
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      {items.map((s) => (
+        <div key={s.field} className="flex flex-col gap-1 rounded-md border border-utility-warning-200 bg-utility-warning-50 px-3 py-2 paragraph-xs">
+          <p className="text-primary">
+            Flex has a different {s.label}: <span className="whitespace-pre-wrap">{s.value}</span>
+          </p>
+          {s.mia_has ? <p className="text-tertiary">Mia has: <span className="whitespace-pre-wrap">{s.mia_has}</span></p> : null}
+          <p className="flex gap-2 pt-1">
+            <Button size="sm" variant="primary" loading={busy === `suggest-${jobId}-${s.field}`} onClick={() => onDecide(s, true)}>
+              Use it
+            </Button>
+            <Button size="sm" variant="secondary" disabled={busy === `suggest-${jobId}-${s.field}`} onClick={() => onDecide(s, false)}>
+              Keep Mia's
+            </Button>
+          </p>
+        </div>
+      ))}
     </div>
   )
 }

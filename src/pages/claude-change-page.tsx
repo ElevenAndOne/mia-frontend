@@ -21,6 +21,9 @@ interface ClaudeChange {
     note?: { kind?: string; text?: string }
     fact?: { text?: string; status?: string }
     post?: PostPreview
+    // every line of a Flex send or cancel, or a Meta push or removal: jobs, makers, ads, Claude's words, links, what
+    // is left out, the budget (audit 1 Dec: only the one-line summary was shown above the Yes)
+    shown?: string[]
   } & Record<string, unknown>
   result?: { status: string; message?: string | null; yes_by?: string | null } | null
 }
@@ -85,6 +88,7 @@ export default function ClaudeChangePage() {
         body: JSON.stringify({ session_id: sessionId }),
       })
       const body = await safeJson<{ detail?: string; status?: string; message?: string; state?: string; after?: { publish_mode?: string } }>(res, {})
+      // what really happened, from Mia (jobs not sent, ads not deleted, a push that only started): never a blanket "Done"
       if (!res.ok) {
         setError(body.detail || 'That didn’t go through.')
         void load() // expired or changed since: show it as it is now, no dead buttons
@@ -104,7 +108,7 @@ export default function ClaudeChangePage() {
               ? body.after?.publish_mode === 'manual'
                 ? `Saved. Mia reminds you ${change.change.post.when_local ?? 'at its time'} to post it yourself; it shows in Mia’s Posts.`
                 : `Booked. It goes out ${change.change.post.when_local ?? 'at its time'} and shows in Mia’s Posts, where it can be moved or cancelled.`
-              : 'Done. Mia made the change.'
+              : body.message || 'Done. Mia made the change.'
             : body.status === 'still_running'
               ? 'Mia is still making it. It shows in her change history when it finishes.'
               : `Mia couldn’t make it: ${body.message || 'nothing was changed.'}`
@@ -174,6 +178,15 @@ export default function ClaudeChangePage() {
                 {change.change?.note?.text ? `\n\nThe note: ${clean(change.change.note.text)}` : ''}
                 {change.change?.fact?.text ? `\n\nThe fact: ${clean(change.change.fact.text)}` : ''}
               </pre>
+              {change.change?.shown?.length ? (
+                <ul className="rounded-xl bg-primary border border-secondary p-4 flex flex-col gap-1 list-disc pl-8">
+                  {change.change.shown.map((line, i) => (
+                    <li key={i} className="paragraph-sm text-primary whitespace-pre-wrap break-words">
+                      {clean(line)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               {change.said ? (
                 <p className="paragraph-xs text-tertiary">What you asked for, as Claude put it: {clean(change.said)}</p>
               ) : null}
@@ -194,7 +207,8 @@ export default function ClaudeChangePage() {
               <p className="paragraph-sm text-secondary">
                 {change.state === 'used'
                   ? change.result?.status === 'completed'
-                    ? `This change was made${change.result?.yes_by === 'panel' ? ' from the panel in Claude' : ''}.`
+                    ? change.result?.message ||
+                      `This change was made${change.result?.yes_by === 'panel' ? ' from the panel in Claude' : ''}.`
                     : change.result?.status === 'failed'
                       ? `Mia couldn’t make this change: ${change.result?.message || 'see her change history.'}`
                       : 'Mia is still making this change. It shows in her change history when it finishes.'

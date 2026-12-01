@@ -455,6 +455,9 @@ export interface StudioJob {
   }
   // changes asked of the studio for a job in Flex (its lead accepts or declines; 17 Nov), the last five
   change_requests?: StudioChangeRequest[]
+  // one of Mia's words (copy, headline, idea, name, sizes...) edited in Flex: kept as a suggestion the PM takes or leaves,
+  // never written over Mia's (J1, 1 Dec)
+  flex_suggestions?: StudioSuggestion[]
   // its Drive folder and what's in its _Delivery as last read (naming step 4, 20 Nov); null until its folder is made
   delivery?: StudioDelivery | null
   // not sent yet: who in the client's pod Mia suggests (skills that fit, most room in its sprint; 24 Nov). The studio
@@ -464,6 +467,15 @@ export interface StudioJob {
   assignees?: { email: string; name: string }[]
   // general work (channel "other"): nothing to design or launch, so no Drive folder and no files to wait for
   no_files?: boolean
+}
+
+export interface StudioSuggestion {
+  field: string // e.g. copy, headline, caption:Facebook
+  label: string // in words: "copy", "Facebook caption"
+  value: string // what Flex has
+  mia_has: string // what Mia has
+  at?: string | null
+  by?: string | null
 }
 
 export interface StudioMaker {
