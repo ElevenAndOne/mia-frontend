@@ -41,6 +41,7 @@ export const num = (v: number | null | undefined) =>
   v == null ? '—' : Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { maximumFractionDigits: 2 })
 
 export const CHANNEL_LABELS: Record<string, string> = {
+  other: 'Other', // general work that belongs to no channel (delivery-lead time, admin): added in the chat, 30 Nov
   meta_ads: 'Meta ads',
   google_ads: 'Google ads',
   linkedin_ads: 'LinkedIn ads',

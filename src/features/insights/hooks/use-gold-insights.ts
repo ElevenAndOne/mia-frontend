@@ -5,7 +5,7 @@ import {
   type GoldInsightsResponse,
 } from '../services/gold-service'
 
-export const useGoldInsights = (sessionId: string | null) => {
+export const useGoldInsights = (sessionId: string | null, tenantId?: string) => {
   const [data, setData] = useState<GoldInsightsResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -22,7 +22,7 @@ export const useGoldInsights = (sessionId: string | null) => {
         throw new Error('No session found. Please log in again.')
       }
 
-      const result = await fetchGoldInsights(sessionId)
+      const result = await fetchGoldInsights(sessionId, tenantId)
       setData(result)
       return result
     } catch (err) {
@@ -31,7 +31,7 @@ export const useGoldInsights = (sessionId: string | null) => {
     } finally {
       setIsLoading(false)
     }
-  }, [sessionId])
+  }, [sessionId, tenantId])
 
   // Background poll: never touches isLoading/error and keeps the last-good
   // report on failure. A transient network blip during a 30s poll must NOT
@@ -40,13 +40,13 @@ export const useGoldInsights = (sessionId: string | null) => {
   const pollOnce = useCallback(async (): Promise<GoldInsightsResponse | null> => {
     if (!sessionId) return null
     try {
-      const result = await fetchGoldInsights(sessionId)
+      const result = await fetchGoldInsights(sessionId, tenantId)
       setData(result)
       return result
     } catch {
       return null
     }
-  }, [sessionId])
+  }, [sessionId, tenantId])
 
   useEffect(() => {
     refresh()
@@ -106,21 +106,41 @@ export const useGoldInsights = (sessionId: string | null) => {
     }
   }, [data?.status, data?.refresh_in_progress, data?.report, pollOnce])
 
+  const [refreshError, setRefreshError] = useState<string | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
 
   const triggerRefresh = useCallback(async () => {
     if (!sessionId) return
     try {
       setIsRefreshing(true)
-      setError(null)
-      const result = await triggerGoldRefresh(sessionId)
-      setData(result)
+      setRefreshError(null)
+      const result = await triggerGoldRefresh(sessionId, tenantId)
+      setData((current) =>
+        current?.status === 'completed'
+          ? { ...current, refresh_in_progress: true }
+          : {
+              success: true,
+              status: result.status,
+              summary: null,
+              created_at: null,
+              job_status: null,
+              failure_reason: null,
+            }
+      )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to trigger refresh')
+      setRefreshError(err instanceof Error ? err.message : 'Failed to trigger refresh')
     } finally {
       setIsRefreshing(false)
     }
-  }, [sessionId])
+  }, [sessionId, tenantId])
 
-  return { data, isLoading, error, refresh, triggerRefresh, isRefreshing }
+  return {
+    data,
+    isLoading,
+    error,
+    refresh,
+    triggerRefresh,
+    isRefreshing,
+    refreshError,
+  }
 }

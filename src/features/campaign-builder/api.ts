@@ -344,6 +344,24 @@ export async function withdrawChangeRequest(sessionId: string, tenantId: string,
   )
 }
 
+// Flex has different words for one of Mia's fields (J1): use Flex's on the job, or keep Mia's
+export async function decideFlexSuggestion(
+  sessionId: string,
+  tenantId: string,
+  campaignId: string,
+  assetId: string,
+  field: string,
+  use: boolean,
+) {
+  return check<{ ok: boolean; field: string; used: boolean }>(
+    await apiFetch(`${base(tenantId)}/${campaignId}/studio/jobs/${encodeURIComponent(assetId)}/suggestion`, {
+      method: 'POST',
+      headers: json(sessionId),
+      body: JSON.stringify({ field, use }),
+    }),
+  )
+}
+
 export async function decideIdea(
   sessionId: string,
   tenantId: string,

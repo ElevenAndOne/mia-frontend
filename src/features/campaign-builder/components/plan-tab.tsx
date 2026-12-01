@@ -547,9 +547,9 @@ function planTurnItems({
     done: !without && !writingNew,
     detail:
       writingNew
-        ? `${wordsRun?.stage_label ?? 'Writing'}… about a minute a job. You can keep working.`
+        ? `${wordsRun?.stage_label ?? 'Writing'}… about a minute for every three jobs. You can keep working.`
         : autoWriting
-          ? `Starting on the ${without} jobs without final words. About a minute a job; you can keep working.`
+          ? `Starting on the ${without} jobs without final words. About a minute for every three jobs; you can keep working.`
           : afterQuestions
             ? 'Mia writes the finished copy for every job by herself once you press Looks right on Jobs & budget.'
             : wordsRun?.status === 'failed'
@@ -653,6 +653,11 @@ function planTurnItems({
       ),
     })
   }
+  // every phase in the plan's order, so the counter keeps its place as set phases leave the list
+  // (only phases with a target at all: a phase with none never comes up, review 30 Nov)
+  const targetPhases = [...new Set([...plan.phases.map((p) => p.phase), ...toSet.map((t) => t.phase)])].filter(
+    (ph) => targets.some((t) => t.phase === ph) || toSet.some((t) => t.phase === ph),
+  )
   if (toSet.length) {
     items.push({
       key: 'targets',
@@ -667,7 +672,9 @@ function planTurnItems({
       more: (
         <OneAtATime
           noun="Phase"
-          entries={[...new Set([...plan.phases.map((p) => p.phase), ...toSet.map((t) => t.phase)])]
+          numbers={targetPhases.filter((ph) => toSet.some((t) => t.phase === ph)).map((ph) => targetPhases.indexOf(ph) + 1)}
+          total={targetPhases.length}
+          entries={targetPhases
             .filter((ph) => toSet.some((t) => t.phase === ph))
             .map((ph) => ({
               key: ph,
@@ -927,7 +934,12 @@ function planTurnItems({
       more: (
         <OneAtATime
           noun="Finding"
-          entries={breaks.map((x) => ({
+          entries={breaks.map((x) => {
+            // one card covers every finding on its job: a finding whose job's card sits on another finding says so,
+            // and offers no second Fix (e2e 30 Nov: finding 2 showed nothing while finding 1's fix covered it)
+            const own = fixCards.some((p) => p.about === breakLabel(x))
+            const holder = own ? -1 : breaks.findIndex((y) => jobKey(y) === jobKey(x) && fixCards.some((p) => p.about === breakLabel(y)))
+            return {
             key: `${x.job}-${x.where}-${x.decision}`,
             node: (
               <div className="flex flex-col gap-2 paragraph-sm text-primary">
@@ -937,6 +949,11 @@ function planTurnItems({
                   {x.how}
                   <span className="block paragraph-xs text-tertiary">You decided: {x.decision}</span>
                 </span>
+                {holder >= 0 ? (
+                  <p className="paragraph-sm text-secondary">
+                    Mia's fix for this job is on finding {holder + 1}, and it covers this one too.
+                  </p>
+                ) : (
                 <FindingFix
                   label={breakLabel(x)}
                   detail={`${x.job} (${x.where}): ${x.how} Decided: ${x.decision}`}
@@ -948,9 +965,11 @@ function planTurnItems({
                   onFix={onFixFinding ? (how) => onFixFinding(breakLabel(x), how) : undefined}
                   cardError={cardError}
                 />
+                )}
               </div>
             ),
-          }))}
+            }
+          })}
         />
       ),
     })
@@ -1159,7 +1178,7 @@ function planTurnItems({
     wordItems.unshift({
       key: 'stale-words',
       title: rewriting.length
-        ? `Mia is rewriting ${rewriting.length === 1 ? rewriting[0].name : `${rewriting.length} jobs`} (about a minute a job)`
+        ? `Mia is rewriting ${rewriting.length === 1 ? rewriting[0].name : `${rewriting.length} jobs`} (about a minute for every three jobs)`
         : soon
           ? `Mia is about to rewrite ${stale.length === 1 ? stale[0].name : `${stale.length} jobs`}, then she checks`
         : stale.length === 1
@@ -1204,7 +1223,7 @@ function planTurnItems({
       title: rewritingNow.length === 1
         ? `Mia is rewriting ${rewritingNow[0].name}'s words`
         : `Mia is rewriting the words for ${rewritingNow.length} jobs`,
-      detail: 'About a minute a job. Then she checks again by herself.',
+      detail: 'About a minute for every three jobs. Then she checks again by herself.',
       actions: <Checking label="Rewriting…" />,
     })
   items.push(...wordItems)
@@ -1298,13 +1317,17 @@ function planTurnItems({
   // "if Mia is doing anything we don't want them to go past, block them or say explicitly they can't go on yet").
   // Fix cards waiting for Apply stay (the stray cards, and the findings item when it holds one), since applying them is
   // still the PM's (review 24 Nov: the early return hid them during the check one Apply started).
-  if (part === 'check' && (checking || rewriting || applying)) {
+  // An applied change waits half a minute for more, then the changed jobs' words are rewritten and the check runs: the
+  // server says check_pending with auto_words, not checking, so the old notes (even the one just fixed) showed for
+  // two or three minutes with no sign she was working (e2e 30 Nov)
+  const rewriteSoon = !!(state.check_pending ?? state.checking) && !!state.auto_words
+  if (part === 'check' && (checking || rewriting || applying || rewriteSoon)) {
     const cards = items.filter((i) => i.key === 'waiting-fix' || (i.key === 'breaks' && fixCards.length > 0))
-    const what = rewriting
-      ? { title: 'Mia is rewriting the words', detail: 'About a minute a job, then she checks the campaign again.' }
+    const what = rewriting || rewriteSoon
+      ? { title: 'Mia is rewriting the words for your change', detail: 'About a minute for every three jobs, then she checks the campaign again.' }
       : applying
         ? { title: 'Mia is applying your answer', detail: 'Under a minute, then she checks the campaign again.' }
-        : { title: 'Mia is checking your campaign', detail: 'About a minute. What she finds shows here.' }
+        : { title: 'Mia is checking your campaign', detail: 'Two or three minutes. What she finds shows here.' }
     return [{
       key: 'mia-working',
       working: true,

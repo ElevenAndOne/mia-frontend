@@ -455,11 +455,27 @@ export interface StudioJob {
   }
   // changes asked of the studio for a job in Flex (its lead accepts or declines; 17 Nov), the last five
   change_requests?: StudioChangeRequest[]
+  // one of Mia's words (copy, headline, idea, name, sizes...) edited in Flex: kept as a suggestion the PM takes or leaves,
+  // never written over Mia's (J1, 1 Dec)
+  flex_suggestions?: StudioSuggestion[]
   // its Drive folder and what's in its _Delivery as last read (naming step 4, 20 Nov); null until its folder is made
   delivery?: StudioDelivery | null
   // not sent yet: who in the client's pod Mia suggests (skills that fit, most room in its sprint; 24 Nov). The studio
   // assigns in Flex; null when Flex didn't say who is free or the job has no due date in a known sprint
   maker?: StudioMaker | null
+  // who the PM put on the job in the chat, as Flex knows them: goes to Flex with it, and Mia suggests nobody else (30 Nov)
+  assignees?: { email: string; name: string }[]
+  // general work (channel "other"): nothing to design or launch, so no Drive folder and no files to wait for
+  no_files?: boolean
+}
+
+export interface StudioSuggestion {
+  field: string // e.g. copy, headline, caption:Facebook
+  label: string // in words: "copy", "Facebook caption"
+  value: string // what Flex has
+  mia_has: string // what Mia has
+  at?: string | null
+  by?: string | null
 }
 
 export interface StudioMaker {
@@ -602,7 +618,8 @@ export interface LaunchJob {
   // elsewhere: a job worked outside Flex (in ClickUp, or made before the campaign moved), marked live by hand (18 Nov)
   route: 'meta' | 'google' | 'schedule' | 'manual' | 'elsewhere'
   manual_where: string
-  state: 'in_studio' | 'ready' | 'taken_in' | 'launched' | 'cancelled' | 'elsewhere'
+  // done: general work (no files) that Flex has finished; nothing to check, take in or launch
+  state: 'in_studio' | 'ready' | 'taken_in' | 'launched' | 'done' | 'cancelled' | 'elsewhere'
   stage_label?: string | null
   ready_at?: string | null
   // measured: each file's size and the placement it fits, read once when it came back from Flex (step 8, 16 Nov)
