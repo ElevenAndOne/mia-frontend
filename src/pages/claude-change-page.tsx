@@ -170,7 +170,7 @@ export default function ClaudeChangePage() {
               <p className="paragraph-xs text-tertiary">
                 {post
                   ? 'The post, as Claude wrote it (shown exactly as it would go out):'
-                  : 'The change, as Claude proposed it (Claude’s words, shown as written):'}
+                  : 'What this does, in Mia’s words (Claude only passed on your request):'}
               </p>
               {/* never a scroll box: the whole change shows above the Yes (audit 30 Nov, C20) */}
               <pre className="whitespace-pre-wrap break-words rounded-xl bg-primary border border-secondary p-4 paragraph-sm text-primary font-sans">
