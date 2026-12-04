@@ -20,6 +20,8 @@ export function JobNames({ names }: { names?: Names | null }) {
     ['Ad set', names.ad_set],
     ['Campaign', names.campaign],
     ...names.files.map((f): [string, string] => ['File', f]),
+    // the tags alone are not a link (4 Dec: a PM opened them in a browser): the whole link when the job has its page
+    ...(names.link ? [['Link', names.link] as [string, string]] : []),
     ['Link tags', `?${names.tags}`],
   ]
   return (
@@ -34,6 +36,11 @@ export function JobNames({ names }: { names?: Names | null }) {
           </div>
         ))}
       </dl>
+      <p className="mt-1 text-tertiary">
+        {names.link
+          ? 'Use the link. The tags are the part Mia adds to the end of it.'
+          : 'The tags are not a link on their own: they go on the end of the page link. Mia adds them when the files are taken in.'}
+      </p>
     </details>
   )
 }

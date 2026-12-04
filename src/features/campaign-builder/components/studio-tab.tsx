@@ -586,7 +586,14 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
                   {k ? ' · ' : ''}
                   {f.sprint} {num(f.planned)}
                   {f.free == null ? '' : ` of ${num(f.free)} free`}
-                  {f.over ? <span className="text-utility-warning-700"> (over)</span> : null}
+                  {f.over ? (
+                    <span
+                      className="text-utility-warning-700"
+                      title="Every job keeps its date. The delivery lead decides where these go when they place them in Flex."
+                    >
+                      {f.over_by ? ` (${num(f.over_by)} over)` : ' (over)'}
+                    </span>
+                  ) : null}
                 </span>
               ))}
             </p>
@@ -814,6 +821,11 @@ function JobDetail({ j, launch, campaignId, onDone, busy, onWithdraw, onSuggesti
           <p>Review rounds: internal {j.flex.review_rounds.internal}, client {j.flex.review_rounds.client}</p>
         ) : null}
         <DeliveryLine dv={j.delivery} />
+        {j.references?.pending ? (
+          <p className="text-utility-warning-700">
+            References pending: {j.references.wanted}. Drop them in the job's Resources folder on Drive.
+          </p>
+        ) : null}
         {j.flex.words_back?.changed.length ? (
           <p className="text-secondary">Words updated from Flex when it was signed off: {j.flex.words_back.changed.join(', ')}.</p>
         ) : null}

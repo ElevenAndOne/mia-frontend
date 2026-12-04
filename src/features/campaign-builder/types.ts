@@ -405,6 +405,8 @@ export interface JobNames {
   ad: string
   files: string[]
   tags: string
+  /** the whole tagged link, once the job has its landing page */
+  link?: string | null
 }
 
 export interface StudioJob {
@@ -458,6 +460,8 @@ export interface StudioJob {
   // one of Mia's words (copy, headline, idea, name, sizes...) edited in Flex: kept as a suggestion the PM takes or leaves,
   // never written over Mia's (J1, 1 Dec)
   flex_suggestions?: StudioSuggestion[]
+  // files the PM mentioned that couldn't come through the chat; pending until one lands in Resources (Samo 2 Dec)
+  references?: { wanted: string; pending: boolean; landed_at: string | null } | null
   // its Drive folder and what's in its _Delivery as last read (naming step 4, 20 Nov); null until its folder is made
   delivery?: StudioDelivery | null
   // not sent yet: who in the client's pod Mia suggests (skills that fit, most room in its sprint; 24 Nov). The studio
@@ -565,7 +569,7 @@ export interface StudioState {
   reason?: string
   flex_client_id?: number | null
   jobs: StudioJob[]
-  credit_fit: { sprint: string; planned: number; free: number | null; over: boolean }[]
+  credit_fit: { sprint: string; planned: number; free: number | null; over: boolean; over_by?: number | null }[]
   team?: StudioTeam | null // who is free in the client's pod; null when unlinked or Flex didn't say (24 Nov)
   to_send: number
   sent: number
