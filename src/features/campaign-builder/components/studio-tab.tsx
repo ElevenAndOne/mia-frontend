@@ -712,7 +712,7 @@ function placedStatus(j: StudioJob, launch?: LaunchJob): { label: string; tone: 
   const inFlex = !!j.flex.task_id
   if (launch?.state === 'launched') {
     const how = launch.launch?.how
-    return { label: how === 'scheduled' ? 'Scheduled' : how === 'manual' ? 'Launched' : how === 'clickup' ? 'Live (ClickUp)' : 'Pushed, paused', tone: 'text-utility-success-700' }
+    return { label: how === 'scheduled' ? 'Scheduled' : how === 'manual' ? 'Launched' : how === 'clickup' ? 'Live (ClickUp)' : how === 'flex' ? 'Live (Flex)' : 'Pushed, paused', tone: 'text-utility-success-700' }
   }
   if (launch?.state === 'cancelled') return { label: 'Cancelled', tone: 'text-tertiary' }
   // general work the studio has finished: nothing to check or launch

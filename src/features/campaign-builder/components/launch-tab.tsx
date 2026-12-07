@@ -490,7 +490,7 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
         {j.state === 'ready' && j.no_file ? <span className="paragraph-xs text-utility-warning-700">Done in Flex, no file yet</span> : null}
         {j.state === 'launched' ? (
           <span className="label-xs text-utility-success-700 whitespace-nowrap">
-            ✓ {j.launch.how === 'scheduled' ? 'scheduled' : j.launch.how === 'manual' ? 'launched' : j.launch.how === 'clickup' ? 'live (ClickUp)' : 'pushed, paused'}
+            ✓ {j.launch.how === 'scheduled' ? 'scheduled' : j.launch.how === 'manual' ? 'launched' : j.launch.how === 'clickup' ? 'live (ClickUp)' : j.launch.how === 'flex' ? 'live (Flex)' : 'pushed, paused'}
           </span>
         ) : null}
         <span className="paragraph-xs text-tertiary">{open ? '▴' : '▾'}</span>
