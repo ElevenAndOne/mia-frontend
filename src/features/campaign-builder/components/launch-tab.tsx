@@ -135,9 +135,14 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
         }
         const made = r.ads_created ?? 0
         const tried = r.ads?.length ?? made
-        setNote(made < tried
+        // Meta didn't take a 9:16 file: that ad shows its feed file everywhere, said here (review 7 Dec)
+        const feedOnly = (r.ads ?? []).filter(a => a.success && a.data?.placement_note).length
+        const tall = feedOnly
+          ? ` Meta didn't take the 9:16 file for ${feedOnly} ad${feedOnly === 1 ? '' : 's'}, so ${feedOnly === 1 ? 'it shows' : 'they show'} the feed file everywhere: check the placements in Ads Manager.`
+          : ''
+        setNote((made < tried
           ? `Pushed to Meta, paused, but only ${made} of ${tried} ads were made. Check the others in Meta Ads Manager.`
-          : `Pushed to Meta, paused. Switch it on there when you're ready.`)
+          : `Pushed to Meta, paused. Switch it on there when you're ready.`) + tall)
       } else {
         const r = await pushChannelActionToGoogle(sessionId!, tenantId, campaignId, j.action_id,
           typed ? { daily_budget: typed } : {})

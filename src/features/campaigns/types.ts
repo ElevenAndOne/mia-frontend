@@ -322,7 +322,8 @@ interface MetaStageResult {
   success?: boolean
   message?: string
   error?: string
-  data?: { id?: string }
+  // placement_note: Meta didn't take the 9:16 file or cards, so the ad shows the feed file everywhere
+  data?: { id?: string; placement_note?: string }
   asset_id?: string
 }
 

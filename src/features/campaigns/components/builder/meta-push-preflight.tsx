@@ -206,6 +206,9 @@ export const MetaPushPreflight = ({ actionId, onClose }: Props) => {
                 Created {result.ads_created ?? 0} paused ad{(result.ads_created ?? 0) === 1 ? '' : 's'}.
               </p>
               <p className="paragraph-xs text-utility-success-700 mt-1">Review and publish in Meta Ads Manager — nothing is live yet.</p>
+              {(result.ads ?? []).filter(a => a.success && a.data?.placement_note).map((a, i) => (
+                <p key={i} className="paragraph-xs text-utility-warning-700 mt-1">{a.data?.placement_note}</p>
+              ))}
             </div>
           ) : (
             <div className="bg-utility-error-100 border border-utility-error-300 rounded-lg p-4 mb-4">
