@@ -28,7 +28,7 @@ export function FlexWaitingBoard() {
   const open: FlexWaitingRow[] = [...w.requests, ...w.tasks].filter((r) => !r.added)
   if (!open.length && !w.error) return null
 
-  type Group = { key: string; name: string; rows: FlexWaitingRow[]; campaignId?: string; campaign?: string; make: boolean }
+  type Group = { key: string; name: string; rows: FlexWaitingRow[]; campaignId?: string; campaign?: string; make: boolean; why?: string }
   const groups = new Map<string, Group>()
   for (const r of open) {
     const key = r.flex_campaign_id ?? 'none'
@@ -39,6 +39,7 @@ export function FlexWaitingBoard() {
       g.campaign = r.campaign
     }
     if (r.can_make_home) g.make = true
+    if (r.fit === 'no' && r.why) g.why = r.why
     groups.set(key, g)
   }
 
@@ -76,7 +77,7 @@ export function FlexWaitingBoard() {
             <p className="paragraph-sm text-primary">{g.name}</p>
             <p className="paragraph-xs text-tertiary">
               {count(g)}
-              {g.campaignId ? '' : g.make ? ' · no Mia campaign holds this work yet' : g.key === 'none' ? ' · it has no campaign in Flex: file it under one there first' : ''}
+              {g.campaignId ? '' : g.make ? ' · no Mia campaign holds this work yet' : g.key === 'none' ? ' · it has no campaign in Flex: file it under one there first' : g.why ? ` · ${g.why}` : ''}
             </p>
           </div>
           {g.campaignId ? (

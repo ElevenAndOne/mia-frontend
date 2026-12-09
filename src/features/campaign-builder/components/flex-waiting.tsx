@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Button } from '../../../components/button'
@@ -10,7 +10,7 @@ import { Card, day } from './parts'
 // Work that starts in Flex (Flex's note, 4 Dec): client tasks made in Flex and requests clients log in the Flex portal
 // wait there for a Mia job. The PM adds them to this campaign here; they then sit in the list below as jobs not sent
 // yet, and Send to Flex links each one (a Flex task becomes that Mia job, so nothing is made twice).
-export function FlexWaiting({ campaignId, phases, onAdded }: { campaignId: string; phases: string[]; onAdded: () => void }) {
+export function FlexWaiting({ campaignId, phases, jobCount, onAdded }: { campaignId: string; phases: string[]; jobCount: number; onAdded: () => void }) {
   const { sessionId, activeWorkspace } = useSession()
   const tenantId = activeWorkspace?.tenant_id
   const qc = useQueryClient()
@@ -25,7 +25,14 @@ export function FlexWaiting({ campaignId, phases, onAdded }: { campaignId: strin
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [said, setSaid] = useState<string | null>(null)
-  const [phase, setPhase] = useState(phases[0] ?? '')
+  const [picked, setPhase] = useState('')
+  // the phases arrive with the jobs, after this card first shows: the one shown in the picker is the one sent
+  const phase = phases.includes(picked) ? picked : (phases[0] ?? '')
+  // a job from Flex taken off the list below waits here again
+  const refetch = q.refetch
+  useEffect(() => {
+    void refetch()
+  }, [jobCount, refetch])
   const [showOther, setShowOther] = useState(false)
   const w = q.data
   if (!w || !w.linked) return null

@@ -512,7 +512,7 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
         </Card>
       ) : null}
 
-      <FlexWaiting campaignId={campaignId} phases={[...new Set(s.jobs.map((j) => j.phase).filter(Boolean))]}
+      <FlexWaiting campaignId={campaignId} jobCount={s.jobs.length} phases={[...new Set(s.jobs.map((j) => j.phase).filter(Boolean))]}
         onAdded={() => { void qc.invalidateQueries({ queryKey: key }); onChanged?.() }} />
 
       {s.ideas?.items.length || s.ideas?.set_aside ? (
