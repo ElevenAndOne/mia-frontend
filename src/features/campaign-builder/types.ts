@@ -486,6 +486,7 @@ export interface StudioJob {
     stage_label?: string
     review_rounds?: { internal: number; client: number; pod_lead: number }
     sprint_name?: string
+    assignees?: (string | { email?: string; name?: string })[] // who Flex has on the job, as last read
     sent_at?: string
     // signed off in Flex with words that differ from Mia's: Flex's won, and these changed (R4-3)
     words_back?: { at: string; changed: string[] }
@@ -612,6 +613,8 @@ export interface StudioState {
   sent_at?: string | null
   senders: string[]
   you: string | null
+  can_send?: boolean | null // a Flex delivery lead may send and cancel; null: Flex didn't answer, so not known
+  why_not?: string | null
   flex_down?: boolean // Flex didn't answer: said as that, never as "nobody can send" (review 22 Oct, 4.5)
   // whether Flex has the whole plan as it is now (the outline, 17 Nov)
   outline?: { version: number | null; sent_version: number | null; sent_at: string | null; current: boolean; error: string | null }

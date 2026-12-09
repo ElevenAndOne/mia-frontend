@@ -140,6 +140,25 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
       .finally(() => saving.current.delete(p))
     saving.current.add(p)
   }
+  // The PM takes Mia's suggested maker (or clears a job's people) before sending: the job goes to Flex with them.
+  // Left as a suggestion, it goes with nobody and the studio assigns in Flex (Josh 9 Dec).
+  const setPeople = (pairs: { asset_id: string; assignees: { email: string; name: string }[] }[]) => {
+    if (!pairs.length) return
+    const by = new Map(pairs.map((x) => [x.asset_id, x.assignees]))
+    qc.setQueryData<StudioState>(key, (old) =>
+      old ? { ...old, jobs: old.jobs.map((x) => (by.has(x.asset_id) ? { ...x, assignees: by.get(x.asset_id) } : x)) } : old,
+    )
+    const p = api
+      .editStudio(...ids, pairs)
+      .then(() => qc.invalidateQueries({ queryKey: key }))
+      .catch((e) => {
+        saveFailed.current = true
+        setError(e instanceof Error ? e.message : 'Could not save that')
+        qc.invalidateQueries({ queryKey: key })
+      })
+      .finally(() => saving.current.delete(p))
+    saving.current.add(p)
+  }
   const setAll = (jobs: StudioJob[], include: boolean) => setJobs(jobs.filter((x) => x.include !== include), { include })
   // Jobs that can go to Flex: not there yet and not tracked in ClickUp (3 Nov: a campaign moved from the old builder
   // listed all its ClickUp work as "Not sent yet" and asked the PM to pick jobs to send)
@@ -158,7 +177,12 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
   // with no launch read yet (slow, or it failed) nothing is "back": every job counted as back and the item read done
   // (review 26 Nov, E7)
   const launchRead = !!lq.data
-  const backCount = launchRead ? inFlex.length - studioCount : 0
+  // back = Flex's own read says so. A job just sent, which the launch read has not seen yet, is not back (browser run
+  // 9 Dec: "2 jobs with the studio · 1 back" straight after a send)
+  const backCount = inFlex.filter((j) => {
+    const st = launchJobs.get(j.asset_id)?.state
+    return !!st && st !== 'in_studio'
+  }).length
   // files in on Drive that wait on a sign-off: Flex's, or the PM's when nothing in Flex will give one (R4-2)
   const filesWaiting = s.jobs.filter(
     (j) => (j.delivery?.waiting_flex || j.delivery?.unsigned) && launchJobs.get(j.asset_id)?.state !== 'taken_in',
@@ -198,7 +222,10 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
         if (unconfirmed) await api.editStudio(...ids, [], true) // the credits on screen are what the PM sends
         return api.sendToFlex(...ids, sender)
       },
-      (out) => setDone(sentMessage(out as SendResult)),
+      (out) => {
+        setDone(sentMessage(out as SendResult))
+        void reloadLaunch() // the status line counts from Flex's read, so it is read again at once
+      },
     )
 
   const items: TurnItem[] = []
@@ -229,8 +256,15 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
       key: 'making',
       working: true,
       title: 'Mia is making the Drive folders',
-      detail: "Under a minute. You can send the jobs to Flex once they're made.",
+      detail: "About a minute for every four jobs. You can send the jobs to Flex once they're made.",
       actions: <Working label="Making…" />,
+    })
+  } else if (toSend.length && s.can_send === false) {
+    // not a delivery lead in Flex: said before the click, with no Send to press (browser run 9 Dec)
+    items.push({
+      key: 'send',
+      title: `${toSend.length} job${toSend.length === 1 ? ' is' : 's are'} ready for a delivery lead to send`,
+      detail: s.why_not ?? 'Only a delivery lead in Flex can send jobs to Flex.',
     })
   } else if (toSend.length) {
     items.push({
@@ -394,7 +428,7 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
         ? `${inFlex.length} job${inFlex.length === 1 ? '' : 's'} with the studio · ${backCount} back`
         : `${inFlex.length} job${inFlex.length === 1 ? '' : 's'} with the studio · reading Flex…`,
       detail: studioCount ? 'Mia follows them in Flex and Drive by herself. Nothing needs you until one comes back.' : undefined,
-      done: launchRead && !studioCount,
+      done: launchRead && backCount === inFlex.length,
     })
   }
   // What needs the PM now comes first: Your turn shows the first item, so jobs back from the studio sat behind
@@ -419,6 +453,23 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
             <button type="button" className="paragraph-xs text-tertiary hover:text-primary" onClick={() => setAll(unsent, false)}>
               Untick all
             </button>
+            {unsent.some((j) => j.maker?.email && !j.assignees?.length) ? (
+              <button
+                type="button"
+                disabled={busy === 'send'}
+                className="paragraph-xs text-tertiary hover:text-primary"
+                title="Puts each person Mia suggests on their job, so it goes to Flex with them. Without this the jobs go with nobody and the studio assigns in Flex."
+                onClick={() =>
+                  setPeople(
+                    unsent
+                      .filter((j) => j.maker?.email && !j.assignees?.length)
+                      .map((j) => ({ asset_id: j.asset_id, assignees: [{ email: j.maker!.email, name: j.maker!.name }] })),
+                  )
+                }
+              >
+                Use Mia's makers
+              </button>
+            ) : null}
           </div>
           <table className="w-full min-w-[680px] table-fixed paragraph-sm">
             <colgroup>
@@ -441,7 +492,8 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
             </thead>
             <tbody>
               {unsent.map((j) => (
-                <UnsentRow key={j.asset_id} j={j} disabled={busy === 'send'} onChange={(change) => setJobs([j], change)} />
+                <UnsentRow key={j.asset_id} j={j} disabled={busy === 'send'} onChange={(change) => setJobs([j], change)}
+                  onPeople={(people) => setPeople([{ asset_id: j.asset_id, assignees: people }])} />
               ))}
             </tbody>
           </table>
@@ -496,7 +548,7 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
                             onSuggestion={(sg, use) =>
                               act(`suggest-${j.asset_id}-${sg.field}`, () => api.decideFlexSuggestion(...ids, j.asset_id, sg.field, use))
                             }
-                            onCancel={() => {
+                            onCancel={s.can_send === false ? undefined : () => {
                               if (!window.confirm(`Cancel ${j.name} in Flex? Its credits go back, and Mia takes it off the plan.`)) return
                               void act(`cancel-${j.asset_id}`, () => api.cancelInFlex(...ids, j.asset_id, sender), () => void reloadLaunch())
                             }}
@@ -629,10 +681,11 @@ function Working({ label }: { label: string }) {
 }
 
 // A job not sent yet: one line, nothing wraps (E34). Its kind of work and credits are what the PM checks before sending.
-function UnsentRow({ j, disabled, onChange }: {
+function UnsentRow({ j, disabled, onChange, onPeople }: {
   j: StudioJob
   disabled: boolean
   onChange: (c: { credits?: number | null; include?: boolean }) => void
+  onPeople: (people: { email: string; name: string }[]) => void
 }) {
   const [c, setC] = useState(j.credits == null ? '' : String(j.credits))
   const typing = useRef(false) // a refresh never overwrites the box while the PM is typing (review 26 Oct)
@@ -698,15 +751,26 @@ function UnsentRow({ j, disabled, onChange }: {
         {j.assignees?.length ? (
           <span className="block truncate text-primary" title={`Put on the job by the PM: ${j.assignees.map((p) => p.name).join(', ')}. Goes to Flex with it.`}>
             {j.assignees.map((p) => p.name.split(' ')[0]).join(', ')}
+            <button type="button" disabled={disabled} className="ml-1 paragraph-xs text-tertiary hover:text-primary"
+                    title="Take them off: the job goes to Flex with nobody and the studio assigns it there."
+                    onClick={() => onPeople([])}>
+              · remove
+            </button>
           </span>
         ) : j.maker ? (
           <span
             className="block truncate"
-            title={`Mia's suggestion from Flex's team plan: ${j.maker.has_skill ? `has ${j.maker.skill.replace('_', ' ')}` : `no one in the pod has ${j.maker.skill.replace('_', ' ')}`}, ${num(j.maker.free_after)} credits free after this job${j.maker.over ? ': the person with the most room for this kind of work, and they would be over' : ''}. The studio assigns in Flex.`}
+            title={`Mia's suggestion from Flex's team plan: ${j.maker.has_skill ? `has ${j.maker.skill.replace('_', ' ')}` : `no one in the pod has ${j.maker.skill.replace('_', ' ')}`}, ${num(j.maker.free_after)} credits free after this job${j.maker.over ? ': the person with the most room for this kind of work, and they would be over' : ''}. Press Use to send the job to Flex with them; left as it is, the job goes with nobody and the studio assigns in Flex.`}
           >
             {j.maker.name.split(' ')[0]}
             <span className="text-tertiary"> · Mia suggests</span>
             {j.maker.over ? <span className="text-utility-warning-700"> (full)</span> : null}
+            {j.maker.email ? (
+              <button type="button" disabled={disabled} className="ml-1 paragraph-xs text-brand-secondary hover:underline"
+                      onClick={() => onPeople([{ email: j.maker!.email, name: j.maker!.name }])}>
+                Use
+              </button>
+            ) : null}
           </span>
         ) : (
           <span className="text-tertiary">—</span>
@@ -759,6 +823,10 @@ function PlacedRow({ j, launch, open, onToggle, onUseFiles, using }: {
   const warn = j.clickup?.state === 'archived' || j.clickup?.state === 'deleted' || !!j.clickup_not_linked
     || (j.change_requests ?? []).some((r) => r.status === 'declined' || r.status === 'refused')
     || !!j.flex_suggestions?.length // Flex has different words for one of Mia's fields (J1)
+  // who Flex has on the job now (read back from Flex on every refresh), so Mia shows what Flex shows
+  const who = (j.flex.assignees ?? [])
+    .map((p) => (typeof p === 'string' ? p.split('@')[0] : p.name || (p.email ?? '').split('@')[0]))
+    .filter(Boolean)
   return (
     <tr id={`row-${j.asset_id}`} className="border-t border-secondary scroll-mt-24">
       <td className="py-2 pl-4 pr-2">
@@ -771,6 +839,11 @@ function PlacedRow({ j, launch, open, onToggle, onUseFiles, using }: {
       <td className="py-2 pr-2 whitespace-nowrap text-secondary">{day(j.due_date)}</td>
       <td className={`py-2 pr-2 ${st.tone}`}>
         <span className="block truncate" title={st.label}>{st.label}</span>
+        {who.length ? (
+          <span className="block truncate paragraph-xs text-tertiary" title={`On this job in Flex: ${who.join(', ')}. Change it in Flex and Mia follows.`}>
+            {who.map((n) => n.split(' ')[0]).join(', ')}
+          </span>
+        ) : null}
       </td>
       <td className="py-2 pr-4 text-right">
         {useFiles ? (

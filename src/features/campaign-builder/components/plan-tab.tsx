@@ -1304,7 +1304,7 @@ function planTurnItems({
           ? 'Mia is applying your last answer (under a minute); approve once she’s done.'
           : rewriting
             ? 'Mia is rewriting words, then she checks again; approve once she’s done.'
-            : 'Mia is checking the campaign as it is now (a minute or two); approve once she’s done.',
+            : 'Mia is checking the campaign as it is now (five to ten minutes for a full campaign); approve once she’s done.',
     actions: (
       <span className="flex flex-wrap items-center gap-2">
         {unchecked ? checkAction(true) ?? null : null}
@@ -1327,7 +1327,7 @@ function planTurnItems({
       ? { title: 'Mia is rewriting the words for your change', detail: 'About a minute for every three jobs, then she checks the campaign again.' }
       : applying
         ? { title: 'Mia is applying your answer', detail: 'Under a minute, then she checks the campaign again.' }
-        : { title: 'Mia is checking your campaign', detail: 'Two or three minutes. What she finds shows here.' }
+        : { title: 'Mia is checking your campaign', detail: 'Five to ten minutes for a full campaign. What she finds shows here.' }
     return [{
       key: 'mia-working',
       working: true,

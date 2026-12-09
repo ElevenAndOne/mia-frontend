@@ -278,7 +278,7 @@ export async function editStudio(
   sessionId: string,
   tenantId: string,
   campaignId: string,
-  changes: { asset_id: string; credits?: number | null; include?: boolean }[],
+  changes: { asset_id: string; credits?: number | null; include?: boolean; assignees?: { email: string; name: string }[] }[],
   confirmAll = false,
 ) {
   return check<{ ok: boolean }>(
