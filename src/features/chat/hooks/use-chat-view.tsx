@@ -514,7 +514,11 @@ export const useChatView = () => {
           [...prev, ...result.pages.map((_, i) => `${file.name} — page ${i + 1}`)].slice(0, 10)
         )
       } else if (result.b64) {
-        setDocuments((prev) => [...prev, { filename: result.filename, b64: result.b64 }])
+        // A slide PDF comes with both: the PDF (Mia sees its pages) and its page-marked text (kept for later turns)
+        setDocuments((prev) => [
+          ...prev,
+          { filename: result.filename, b64: result.b64, ...(result.content ? { content: result.content } : {}) },
+        ])
       } else if (result.content) {
         setDocuments((prev) => [...prev, { filename: result.filename, content: result.content }])
       }

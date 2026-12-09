@@ -251,7 +251,7 @@ export const uploadChatFile = async (
 ): Promise<
   | { type: 'image'; data_url: string }
   | { type: 'document'; filename: string; content: string; b64?: never }
-  | { type: 'document'; filename: string; b64: string; content?: never }
+  | { type: 'document'; filename: string; b64: string; content?: string }
   | { type: 'pdf_images'; filename: string; pages: string[] }
 > => {
   const formData = new FormData()
