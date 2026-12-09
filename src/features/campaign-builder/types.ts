@@ -409,9 +409,44 @@ export interface JobNames {
   link?: string | null
 }
 
+// What waits in Flex for a Mia job (services/campaign_builder/flex_intake.py)
+export interface FlexWaitingRow {
+  kind: 'flex_task' | 'client_request'
+  id: string
+  name?: string | null
+  due_date?: string | null
+  flex_status?: string | null
+  credits?: number | null
+  uses?: string[]
+  makes?: number
+  from?: string | null
+  flex_campaign?: string | null
+  ad_hoc?: boolean
+  fit?: 'here' | 'link' | 'elsewhere' | 'no' | 'pick'
+  why?: string
+  flex_campaign_id?: string | null
+  // fit 'elsewhere': the Mia campaign it belongs to
+  campaign_id?: string
+  campaign?: string
+  // no Mia campaign holds its Flex campaign's work yet: one click makes it
+  can_make_home?: boolean
+  added?: { campaign_id: string; campaign: string; jobs: string[] } | null
+}
+
+export interface FlexWaiting {
+  linked: boolean
+  tasks: FlexWaitingRow[]
+  requests: FlexWaitingRow[]
+  count: number
+  error?: string
+  not_in_flex_yet?: boolean
+}
+
 export interface StudioJob {
   asset_id: string
   name: string
+  // made from a client task in Flex or a client request: Send links it there
+  from_flex?: { kind: 'flex_task' | 'client_request'; id: string; client_due?: string | null } | null
   job_no?: string | null // Mia's job number, e.g. OAO-07 (step 7, 16 Nov)
   job_id?: string | null // the Job ID on every name and link, e.g. MK7Q2X (20 Nov)
   names?: JobNames | null
@@ -600,6 +635,8 @@ export interface BoardCampaign {
   blockers?: number
   next_step?: { label: string; tab: string } | null
   updated_at: string | null
+  // made to hold one Flex campaign's work (a client's Ad hoc campaign, or one made in Flex): a list of work, no plan
+  from_flex?: { ad_hoc: boolean; name?: string | null } | null
 }
 
 export interface Board {

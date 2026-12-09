@@ -6,6 +6,7 @@ import { useSession } from '../../../contexts/session-context'
 import { CopyButton } from './copy-button'
 import * as api from '../api'
 import type { LaunchJob, StudioChangeRequest, StudioDelivery, StudioDrive, StudioIdea, StudioJob, StudioState, StudioSuggestion, StudioTeam } from '../types'
+import { FlexWaiting } from './flex-waiting'
 import { JobCard } from './launch-tab'
 import { Card, NeedsYou, channelLabel, day, num, phaseTag } from './parts'
 import { AskMia, PrimaryAction, YourTurn, askMia, type TurnItem } from './your-turn'
@@ -511,6 +512,9 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
         </Card>
       ) : null}
 
+      <FlexWaiting campaignId={campaignId} phases={[...new Set(s.jobs.map((j) => j.phase).filter(Boolean))]}
+        onAdded={() => { void qc.invalidateQueries({ queryKey: key }); onChanged?.() }} />
+
       {s.ideas?.items.length || s.ideas?.set_aside ? (
         <Ideas
           ideas={s.ideas.items}
@@ -653,6 +657,11 @@ function UnsentRow({ j, disabled, onChange }: {
         <span className="block truncate text-primary" title={`${j.name} · ${phaseTag(j.phase)}${channelLabel(j.channel)}${j.setup_work ? ' · setup work' : ''}`}>
           {j.name}
         </span>
+        {j.from_flex ? (
+          <span className="block paragraph-xs text-tertiary">
+            {j.from_flex.kind === 'flex_task' ? 'A task made in Flex: sending links it there' : 'From a client request in Flex'}
+          </span>
+        ) : null}
       </td>
       <td className="py-2 pr-2 text-secondary">
         <span className="block truncate" title={type}>{type}</span>

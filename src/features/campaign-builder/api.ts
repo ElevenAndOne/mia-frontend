@@ -1,7 +1,7 @@
 // The new campaign page's calls: /api/tenants/{t}/campaign-builder (staff only while tested).
 
 import { apiFetch } from '../../utils/api'
-import type { Board, BriefField, BuildState, KpiGroup, LaunchState, PlanOp, ResultsState, StudioDrive, StudioState } from './types'
+import type { Board, BriefField, BuildState, FlexWaiting, KpiGroup, LaunchState, PlanOp, ResultsState, StudioDrive, StudioState } from './types'
 
 const base = (tenantId: string) => `/api/tenants/${tenantId}/campaign-builder`
 const json = (sessionId: string) => ({ 'X-Session-ID': sessionId, 'Content-Type': 'application/json' })
@@ -381,6 +381,39 @@ export async function decideIdea(
 export async function refreshFromFlex(sessionId: string, tenantId: string, campaignId: string) {
   return check<{ updated: number }>(
     await apiFetch(`${base(tenantId)}/${campaignId}/studio/refresh`, { method: 'POST', headers: json(sessionId) }),
+  )
+}
+
+// Work that starts in Flex (Flex's note, 4 Dec): client tasks made in Flex and client requests waiting for a Mia job
+export async function fetchFlexWaiting(sessionId: string, tenantId: string, campaignId: string): Promise<FlexWaiting> {
+  return check(await apiFetch(`${base(tenantId)}/${campaignId}/studio/flex-waiting`, { headers: { 'X-Session-ID': sessionId } }))
+}
+
+// The same list with no campaign open (the campaigns page): which Mia campaign each belongs to, or that none holds it
+export async function fetchFlexWaitingAll(sessionId: string, tenantId: string): Promise<FlexWaiting> {
+  return check(await apiFetch(`${base(tenantId)}/flex-waiting`, { headers: { 'X-Session-ID': sessionId } }))
+}
+
+// Make the Mia campaign that holds one Flex campaign's work (a client's Ad hoc campaign, or one made in Flex)
+export async function makeFlexHome(sessionId: string, tenantId: string, flexCampaignId: string) {
+  return check<{ campaign_id: string; name: string; already: boolean }>(
+    await apiFetch(`${base(tenantId)}/flex-waiting/home`, {
+      method: 'POST',
+      headers: json(sessionId),
+      body: JSON.stringify({ flex_campaign_id: flexCampaignId }),
+    }),
+  )
+}
+
+export async function addFlexWaiting(
+  sessionId: string, tenantId: string, campaignId: string, items: { kind: string; id: string }[], phase: string | null,
+) {
+  return check<{ added: number; jobs: string[]; phase: string | null }>(
+    await apiFetch(`${base(tenantId)}/${campaignId}/studio/flex-waiting/add`, {
+      method: 'POST',
+      headers: json(sessionId),
+      body: JSON.stringify({ items, phase }),
+    }),
   )
 }
 

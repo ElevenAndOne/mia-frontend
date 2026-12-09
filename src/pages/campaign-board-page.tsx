@@ -6,6 +6,7 @@ import { Skeleton } from '../components/skeleton'
 import { useSession } from '../contexts/session-context'
 import * as api from '../features/campaign-builder/api'
 import { Card, Chip, day, money, num } from '../features/campaign-builder/components/parts'
+import { FlexWaitingBoard } from '../features/campaign-builder/components/flex-waiting-board'
 import type { BoardCampaign } from '../features/campaign-builder/types'
 
 // The campaigns board (plan §8.1): every campaign the new builder made, where it stands and the one
@@ -32,7 +33,8 @@ export default function CampaignBoardPage() {
     staleTime: 0,
     refetchOnMount: 'always',
   })
-  const open = (c: BoardCampaign) => navigate(`/campaign-builder/${c.campaign_id}/${c.next_step?.tab ?? 'brief'}`)
+  // a campaign made to hold a Flex campaign's work has no brief or plan to read: it opens on its list of work
+  const open = (c: BoardCampaign) => navigate(`/campaign-builder/${c.campaign_id}/${c.from_flex ? 'studio' : (c.next_step?.tab ?? 'brief')}`)
 
   return (
     <div className="w-full h-dvh flex flex-col overflow-hidden bg-secondary">
@@ -58,6 +60,7 @@ export default function CampaignBoardPage() {
           {q.error ? <Card warn className="paragraph-sm text-primary">{(q.error as Error).message}</Card> : null}
           {q.data ? (
             <>
+              <FlexWaitingBoard />
               {q.data.campaigns.length ? (
                 <>
                 {/* Phones (19 Nov 2026): one card per campaign; the table needed a sideways scroll. */}
@@ -70,7 +73,10 @@ export default function CampaignBoardPage() {
                         className="group w-full text-left rounded-xl border border-secondary bg-primary p-3 flex flex-col gap-2 active:scale-[0.99] transition"
                       >
                         <span className="flex items-start justify-between gap-2">
-                          <span className="paragraph-sm font-medium text-primary">{c.name}</span>
+                          <span className="paragraph-sm font-medium text-primary">
+                            {c.name}
+                            {c.from_flex ? <span className="paragraph-xs font-normal text-tertiary"> · work from Flex</span> : null}
+                          </span>
                           <Chip tone={STAGE_TONE[c.stage ?? ''] ?? 'neutral'}>{c.stage}</Chip>
                         </span>
                         <span className="paragraph-xs text-tertiary">
@@ -107,6 +113,7 @@ export default function CampaignBoardPage() {
                         >
                           <td className="px-4 py-3">
                             <span className="text-primary">{c.name}</span>
+                            {c.from_flex ? <span className="block paragraph-xs text-tertiary">Work from Flex, no plan</span> : null}
                           </td>
                           <td className="px-2 py-3">
                             <span className="flex flex-col items-start gap-0.5">
