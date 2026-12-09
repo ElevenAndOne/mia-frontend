@@ -840,12 +840,17 @@ export const WorkspaceSettingsDetail = ({
                             <span
                               className={[
                                 'px-2 py-0.5 rounded-full paragraph-sm',
-                                m.whatsapp_alerts_subscribed
+                                m.whatsapp_alerts_subscribed && !m.whatsapp_unconfirmed
                                   ? 'bg-success-subtle text-success'
                                   : 'bg-tertiary text-quaternary',
                               ].join(' ')}
                             >
-                              {m.whatsapp_alerts_subscribed ? 'Opted in' : 'Not subscribed'}
+                              {/* Alerts go only to a number confirmed with a code. */}
+                              {!m.whatsapp_alerts_subscribed
+                                ? 'Not subscribed'
+                                : m.whatsapp_unconfirmed
+                                  ? 'Not confirmed'
+                                  : 'Opted in'}
                             </span>
                           </div>
                         ))}

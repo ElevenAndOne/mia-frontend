@@ -80,7 +80,7 @@ export const AgencyMiaTab = (p: Props) => {
       }),
     [p.alerts]
   )
-  const on = members.filter((m) => m.whatsapp_alerts_subscribed).length
+  const on = members.filter((m) => m.whatsapp_alerts_subscribed && !m.whatsapp_unconfirmed).length
   const workspaceOn = !!p.alerts?.whatsapp_alerts_enabled
 
   return (
@@ -173,10 +173,19 @@ export const AgencyMiaTab = (p: Props) => {
                         {/* Off for the whole workspace: nobody gets them, whatever their own switch says. */}
                         <span
                           className={`shrink-0 paragraph-xs px-2 py-0.5 rounded-full ${
-                            m.whatsapp_alerts_subscribed && workspaceOn ? 'bg-success-primary text-success' : 'text-quaternary'
+                            m.whatsapp_alerts_subscribed && workspaceOn && !m.whatsapp_unconfirmed
+                              ? 'bg-success-primary text-success'
+                              : 'text-quaternary'
                           }`}
                         >
-                          {!m.whatsapp_alerts_subscribed ? 'Off' : workspaceOn ? 'On' : 'Paused'}
+                          {/* Alerts go only to a number confirmed with a code. */}
+                          {!m.whatsapp_alerts_subscribed
+                            ? 'Off'
+                            : m.whatsapp_unconfirmed
+                              ? 'Not confirmed'
+                              : workspaceOn
+                                ? 'On'
+                                : 'Paused'}
                         </span>
                       </li>
                     ))}

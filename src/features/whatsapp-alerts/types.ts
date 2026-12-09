@@ -19,6 +19,8 @@ export interface WorkspaceAlertMember {
   role: string
   whatsapp_number: string | null
   whatsapp_alerts_subscribed: boolean
+  /** Alerts are held until this number is confirmed with a code (7 Dec 2026). */
+  whatsapp_unconfirmed?: boolean
   is_current_user: boolean
 }
 
