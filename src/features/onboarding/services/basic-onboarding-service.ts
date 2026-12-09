@@ -48,7 +48,8 @@ export interface Readiness {
  */
 export const fetchReadiness = async (sessionId: string): Promise<Readiness | null> => {
   try {
-    const r = await apiFetch(`/api/onboarding/basic/readiness?session_id=${encodeURIComponent(sessionId)}`)
+    // The session in a header, never the URL: it sat in access and proxy logs on every poll (audit, 9 Dec 2026).
+    const r = await apiFetch('/api/onboarding/basic/readiness', { headers: { 'X-Session-ID': sessionId } })
     if (!r.ok) return null
     return (await r.json()) as Readiness
   } catch {
