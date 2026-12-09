@@ -169,11 +169,11 @@ export function PlanTab({ state, kpiGroups, kpiError = null, busy, onEdit, onMak
       {shows('idea') ? (<Fold
         id="fold-idea"
         title="The idea"
-        summary={<>{plan.concept.name}{sc?.grade && !sc.thin_history ? ` · self-check ${sc.grade}${sc.overall != null ? ` (${sc.overall})` : ''}` : ''}</>}
+        summary={<>{plan.concept?.name ?? 'No plan'}{sc?.grade && !sc.thin_history ? ` · self-check ${sc.grade}${sc.overall != null ? ` (${sc.overall})` : ''}` : ''}</>}
         open={folds.has('idea')}
         onToggle={() => toggle('idea')}
       >
-        {plan.concept.big_idea ? <p className="paragraph-sm text-primary">{plan.concept.big_idea}</p> : null}
+        {plan.concept?.big_idea ? <p className="paragraph-sm text-primary">{plan.concept.big_idea}</p> : null}
         <Shape plan={plan} state={state} locked={locked} busy={busy} onSaveBrief={onSaveBrief} onMakePlan={onMakePlan} />
       </Fold>) : null}
 
@@ -1601,6 +1601,7 @@ function Shape({
 
 function Concept({ plan }: { plan: Plan }) {
   const c = plan.concept
+  if (!c) return null // a campaign made to hold Flex's work has no idea: it is a list of jobs
   return (
     <Card>
       <p className="label-xs text-tertiary">The idea</p>

@@ -48,7 +48,7 @@ export function FlexWaiting({ campaignId, phases, jobCount, onAdded }: { campaig
     setSaid(null)
     try {
       const out = await api.addFlexWaiting(sessionId!, tenantId!, campaignId, items.map((r) => ({ kind: r.kind, id: r.id })), phase || null)
-      setSaid(`Added ${out.added} job${out.added === 1 ? '' : 's'}. ${out.added === 1 ? 'It is' : 'They are'} in the list below: send to Flex to link ${out.added === 1 ? 'it' : 'them'}.`)
+      setSaid(`Added ${out.added} job${out.added === 1 ? '' : 's'}. ${out.added === 1 ? 'It is' : 'They are'} in the job list on this page: send to Flex to link ${out.added === 1 ? 'it' : 'them'}.`)
       await qc.invalidateQueries({ queryKey: key })
       onAdded()
     } catch (e) {
