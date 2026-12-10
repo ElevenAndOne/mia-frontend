@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Spinner } from '../../../components/spinner'
 import { useToast } from '../../../contexts/toast-context'
+import { useSession } from '../../../contexts/session-context'
 import { useNotes } from '../hooks/use-notes'
 import { NOTE_GROUPS, NOTE_KIND_META, type MiaNote, type NoteKind, type NoteScope } from '../types'
 
@@ -69,9 +70,11 @@ const NoteRow = ({
   onRestore,
   onPromote,
   onOpenChat,
+  readOnly = false,
 }: {
   note: MiaNote
   busy: boolean
+  readOnly?: boolean
   onRetire: () => void
   onRestore: () => void
   onPromote?: () => void
@@ -107,7 +110,7 @@ const NoteRow = ({
       </p>
     </div>
     <div className="flex items-center gap-1.5 shrink-0">
-      {busy ? (
+      {readOnly ? null : busy ? (
         <Spinner size="sm" />
       ) : note.is_active ? (
         <>
@@ -152,6 +155,10 @@ export const NotesPanel = ({
     useNotes(sessionId, tenantId, scope, campaignId)
   const { showToast } = useToast()
   const navigate = useNavigate()
+  // A viewer reads the rules; adding, retiring and restoring are for analysts and up (the backend refuses them too,
+  // Josh 10 Dec 2026)
+  const { availableWorkspaces } = useSession()
+  const readOnly = availableWorkspaces.find((w) => w.tenant_id === tenantId)?.role === 'viewer'
   // Same hand-off the sidebar's Recent Chats uses: /home picks the conversation up from state.
   const openChat = (n: MiaNote) =>
     n.source_conversation_id && n.created_by_kind !== 'platform'
@@ -225,7 +232,7 @@ export const NotesPanel = ({
             )}
           </span>
         </span>
-        {busyId === n.note_id ? (
+        {readOnly ? null : busyId === n.note_id ? (
           <Spinner size="sm" />
         ) : (
           <button
@@ -243,50 +250,52 @@ export const NotesPanel = ({
     )
     return (
       <div className="flex flex-col gap-3">
-        <div className="rounded-xl border border-secondary bg-secondary p-3 flex flex-col gap-2">
-          <textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void submit()
-            }}
-            placeholder={placeholder}
-            rows={2}
-            maxLength={500}
-            className="w-full paragraph-sm text-primary bg-primary border border-secondary rounded-lg px-3 py-2 outline-none focus:border-brand-solid resize-none placeholder:text-quaternary"
-          />
-          <div className="flex items-center gap-2 flex-wrap">
-            <div role="radiogroup" aria-label="Kind of rule" className="inline-flex rounded-lg bg-tertiary/60 p-0.5 gap-0.5">
-              {(
-                [
-                  ['constraint', 'Must follow'],
-                  ['preference', 'Good to know'],
-                ] as const
-              ).map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="radio"
-                  aria-checked={(k === 'constraint') === must}
-                  onClick={() => setKind(k)}
-                  className={`px-3 py-1 rounded-md paragraph-xs transition-all ${
-                    (k === 'constraint') === must ? 'bg-quaternary text-primary shadow-sm font-medium' : 'text-tertiary hover:text-primary'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+        {!readOnly && (
+          <div className="rounded-xl border border-secondary bg-secondary p-3 flex flex-col gap-2">
+            <textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void submit()
+              }}
+              placeholder={placeholder}
+              rows={2}
+              maxLength={500}
+              className="w-full paragraph-sm text-primary bg-primary border border-secondary rounded-lg px-3 py-2 outline-none focus:border-brand-solid resize-none placeholder:text-quaternary"
+            />
+            <div className="flex items-center gap-2 flex-wrap">
+              <div role="radiogroup" aria-label="Kind of rule" className="inline-flex rounded-lg bg-tertiary/60 p-0.5 gap-0.5">
+                {(
+                  [
+                    ['constraint', 'Must follow'],
+                    ['preference', 'Good to know'],
+                  ] as const
+                ).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={(k === 'constraint') === must}
+                    onClick={() => setKind(k)}
+                    className={`px-3 py-1 rounded-md paragraph-xs transition-all ${
+                      (k === 'constraint') === must ? 'bg-quaternary text-primary shadow-sm font-medium' : 'text-tertiary hover:text-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <span className="flex-1" />
+              <button
+                onClick={() => void submit()}
+                disabled={saving || !draft.trim()}
+                className="px-3 py-1.5 bg-brand-solid text-primary-onbrand rounded-lg paragraph-sm font-medium hover:bg-brand-solid-hover disabled:opacity-50"
+              >
+                {saving ? <Spinner size="sm" /> : 'Add rule'}
+              </button>
             </div>
-            <span className="flex-1" />
-            <button
-              onClick={() => void submit()}
-              disabled={saving || !draft.trim()}
-              className="px-3 py-1.5 bg-brand-solid text-primary-onbrand rounded-lg paragraph-sm font-medium hover:bg-brand-solid-hover disabled:opacity-50"
-            >
-              {saving ? <Spinner size="sm" /> : 'Add rule'}
-            </button>
           </div>
-        </div>
+        )}
         {loading && (
           // Rule-shaped lines while they load, not a spinner (20 Nov 2026).
           <div className="space-y-2 animate-pulse" aria-hidden="true">
@@ -337,43 +346,45 @@ export const NotesPanel = ({
       ) : null}
 
       {/* Composer */}
-      <div className="rounded-xl border border-tertiary bg-primary p-3 flex flex-col gap-2">
-        <textarea
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void submit()
-          }}
-          placeholder={placeholder}
-          rows={2}
-          maxLength={500}
-          className="w-full paragraph-sm text-primary bg-secondary border border-tertiary rounded-lg px-3 py-2 outline-none focus:border-utility-brand-400 resize-none placeholder:text-quaternary"
-        />
-        <div className="flex items-center gap-2 flex-wrap">
-          <select
-            value={kind}
-            onChange={(e) => setKind(e.target.value as NoteKind)}
-            title={NOTE_KIND_META[kind].hint}
-            className="paragraph-xs text-secondary bg-secondary border border-tertiary rounded-lg px-2 py-1.5 outline-none focus:border-utility-brand-400"
-          >
-            {(Object.keys(NOTE_KIND_META) as NoteKind[]).map((k) => (
-              <option key={k} value={k}>
-                {NOTE_KIND_META[k].label}
-              </option>
-            ))}
-          </select>
-          <span className="paragraph-xs text-quaternary">{NOTE_KIND_META[kind].hint}</span>
-          <span className="flex-1" />
-          <span className="paragraph-xs text-quaternary">{draft.length}/500</span>
-          <button
-            onClick={() => void submit()}
-            disabled={saving || !draft.trim()}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-solid text-primary-onbrand rounded-lg label-sm hover:bg-brand-solid-hover transition-colors disabled:opacity-50"
-          >
-            {saving ? <Spinner size="sm" /> : 'Add rule'}
-          </button>
+      {!readOnly && (
+        <div className="rounded-xl border border-tertiary bg-primary p-3 flex flex-col gap-2">
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void submit()
+            }}
+            placeholder={placeholder}
+            rows={2}
+            maxLength={500}
+            className="w-full paragraph-sm text-primary bg-secondary border border-tertiary rounded-lg px-3 py-2 outline-none focus:border-utility-brand-400 resize-none placeholder:text-quaternary"
+          />
+          <div className="flex items-center gap-2 flex-wrap">
+            <select
+              value={kind}
+              onChange={(e) => setKind(e.target.value as NoteKind)}
+              title={NOTE_KIND_META[kind].hint}
+              className="paragraph-xs text-secondary bg-secondary border border-tertiary rounded-lg px-2 py-1.5 outline-none focus:border-utility-brand-400"
+            >
+              {(Object.keys(NOTE_KIND_META) as NoteKind[]).map((k) => (
+                <option key={k} value={k}>
+                  {NOTE_KIND_META[k].label}
+                </option>
+              ))}
+            </select>
+            <span className="paragraph-xs text-quaternary">{NOTE_KIND_META[kind].hint}</span>
+            <span className="flex-1" />
+            <span className="paragraph-xs text-quaternary">{draft.length}/500</span>
+            <button
+              onClick={() => void submit()}
+              disabled={saving || !draft.trim()}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-solid text-primary-onbrand rounded-lg label-sm hover:bg-brand-solid-hover transition-colors disabled:opacity-50"
+            >
+              {saving ? <Spinner size="sm" /> : 'Add rule'}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Active / Retired */}
       <div className="flex items-center gap-1.5">
@@ -448,6 +459,7 @@ export const NotesPanel = ({
                     : undefined
                 }
                 onOpenChat={openChat(n)}
+                readOnly={readOnly}
               />
             ))}
           </div>
@@ -465,6 +477,7 @@ export const NotesPanel = ({
             onRetire={() => undefined}
             onRestore={() => void run(() => restore(n), 'Restored — Mia will apply it again')}
             onOpenChat={openChat(n)}
+            readOnly={readOnly}
           />
         ))}
     </div>
