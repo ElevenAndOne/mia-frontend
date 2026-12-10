@@ -1,7 +1,7 @@
 // The new campaign page's calls: /api/tenants/{t}/campaign-builder (staff only while tested).
 
 import { apiFetch } from '../../utils/api'
-import type { Board, BriefField, BuildState, FlexWaiting, KpiGroup, LaunchState, PlanOp, PostTimes, ResultsState, StudioDrive, StudioState } from './types'
+import type { AdFromPostPreview, Board, BriefField, BuildState, FlexWaiting, KpiGroup, LaunchState, PlanOp, PostTimes, ResultsState, StudioDrive, StudioState } from './types'
 
 const base = (tenantId: string) => `/api/tenants/${tenantId}/campaign-builder`
 const json = (sessionId: string) => ({ 'X-Session-ID': sessionId, 'Content-Type': 'application/json' })
@@ -489,6 +489,23 @@ export async function fetchLaunch(sessionId: string, tenantId: string, campaignI
 // Mia's suggested post time per network, from the client's own posts (the Schedule card, 10 Dec)
 export async function fetchPostTimes(sessionId: string, tenantId: string, campaignId: string): Promise<PostTimes> {
   return check(await apiFetch(`${base(tenantId)}/${campaignId}/launch/post-times`, { headers: { 'X-Session-ID': sessionId } }))
+}
+
+// A Meta ad from a post job's Meta ad files in Flex (10 Dec): what it would make, then the person's Yes
+export async function adFromPost(
+  sessionId: string,
+  tenantId: string,
+  campaignId: string,
+  body: { asset_id: string; final_url?: string | null; file_ids?: string[]; words?: { headline: string | null; text: string | null } },
+  previewOnly: boolean,
+): Promise<AdFromPostPreview> {
+  return check(
+    await apiFetch(`${base(tenantId)}/${campaignId}/launch/ad-from-post${previewOnly ? '/preview' : ''}`, {
+      method: 'POST',
+      headers: json(sessionId),
+      body: JSON.stringify(body),
+    }),
+  )
 }
 
 // Mark every listed job worked outside Flex live at once, each on its own launch day (25 Nov)

@@ -11,8 +11,9 @@ import {
 import type { PushCheck } from '../../campaigns/types'
 import * as api from '../api'
 import { CopyButton } from './copy-button'
-import type { LaunchJob, PostTimes } from '../types'
+import type { AdFromPostPreview, BookedPost, LaunchJob, PostTimes } from '../types'
 import { NeedsYou, channelLabel, day, phaseTag } from './parts'
+import { cancelPost } from '../../posts/services/posts-api'
 
 // Launching a job (plan §8.2), shown under its row on the Studio page (Studio and Launch are one page since 19 Oct;
 // the old Launch tab was removed as dead code, review 26 Oct). A job is ready when Flex says so and its final artwork
@@ -30,6 +31,81 @@ const PREVIEW_FOR_MS = 30_000
 // Mia's suggested post times, one read per campaign for every post card (the backend reads Meta at most hourly)
 const POST_TIMES = new Map<string, Promise<PostTimes | null>>()
 const PLATFORM_NAME = { facebook: 'Facebook', instagram: 'Instagram' } as const
+
+// The studio also linked Meta ad files on this post's Flex task: Mia offers that ad, made only on the PM's Yes (10 Dec)
+function AdFromPost({ j, campaignId, busy, run }: {
+  j: LaunchJob
+  campaignId: string
+  busy: string | null
+  run: (label: string, fn: () => Promise<unknown>) => Promise<void>
+}) {
+  const { sessionId, activeWorkspace } = useSession()
+  const tenantId = activeWorkspace?.tenant_id ?? ''
+  const [seen, setSeen] = useState<AdFromPostPreview | null>(null)
+  const [link, setLink] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [looking, setLooking] = useState(false)
+  const o = j.ad_offer!
+  if (o.made) return <p className="paragraph-xs text-secondary">Meta ad made from these files: {o.made}.</p>
+  if (o.blocker) return <p className="paragraph-xs text-secondary">The studio also linked Meta ad files here. {o.blocker}</p>
+  const look = async (url?: string) => {
+    setLooking(true)
+    setErr(null)
+    try {
+      const p = await api.adFromPost(sessionId!, tenantId, campaignId, { asset_id: j.asset_id, final_url: url || null }, true)
+      setSeen(p)
+      setLink(p.link)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Something went wrong')
+    } finally {
+      setLooking(false)
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-tertiary p-3">
+      <p className="paragraph-xs">
+        The studio also linked {o.linked ?? `${o.files} file${o.files === 1 ? '' : 's'}`} for a Meta ad on this Flex task. Mia can make
+        that ad in {o.phase}&apos;s Meta ads, with no new studio work.
+      </p>
+      {seen ? (
+        <>
+          {seen.lines.map((l) => <p key={l} className="paragraph-xs text-secondary">{l}</p>)}
+          {seen.word_lines.map((l) => <p key={l} className="paragraph-xs">{l}</p>)}
+          <label className="paragraph-xs flex flex-col gap-1">
+            Lands on
+            <input className="rounded-md border border-secondary bg-primary px-2 py-1 paragraph-sm text-primary" value={link} onChange={(e) => setLink(e.target.value)} />
+          </label>
+          <div className="flex gap-2">
+            <Button size="sm" variant="primary" loading={busy === 'adpost'} disabled={!!busy || !link.trim()}
+              onClick={() => void run('adpost', () => api.adFromPost(sessionId!, tenantId, campaignId,
+                { asset_id: j.asset_id, final_url: link.trim(), file_ids: seen.file_ids, words: seen.words }, false))}>
+              {`Yes, make ${seen.ad_name}`}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSeen(null)}>Not now</Button>
+          </div>
+        </>
+      ) : (
+        <div>
+          <Button size="sm" loading={looking} onClick={() => void look()}>
+            Make the Meta ad
+          </Button>
+        </div>
+      )}
+      {err ? (
+        <div className="flex flex-col gap-1">
+          <p className="paragraph-xs text-utility-warning-700">{err}</p>
+          {/no landing|land on|link people land/i.test(err) ? (
+            <div className="flex gap-2">
+              <input className="flex-1 rounded-md border border-secondary bg-primary px-2 py-1 paragraph-sm text-primary" placeholder="https://…"
+                value={link} onChange={(e) => setLink(e.target.value)} />
+              <Button size="sm" variant="ghost" loading={looking} disabled={!link.trim()} onClick={() => void look(link.trim())}>Use this link</Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob; campaignId: string; onDone: () => Promise<void>; bare?: boolean }) {
   const { sessionId, activeWorkspace } = useSession()
@@ -435,6 +511,12 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
             </div>
           ) : null}
 
+          {j.linked?.note ? <p className="paragraph-xs text-secondary">{j.linked.note}</p> : null}
+          {j.made_from ? <p className="paragraph-xs text-secondary">Made from {j.made_from}&apos;s files in Flex (no new studio work).</p> : null}
+          {j.ad_offer ? (
+            <AdFromPost j={j} campaignId={campaignId} busy={busy} run={run} />
+          ) : null}
+
           {posting && !unsure.length ? (
             <PostSchedule j={j} when={when} setWhen={setWhen} platforms={platforms} setPlatforms={setPlatforms}
               times={postTimes} busy={busy === 'schedule'} onSchedule={() => void schedule()} />
@@ -459,6 +541,17 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
             </div>
           ) : null}
 
+          {j.open?.ad || j.open?.campaign ? (
+            <p className="flex flex-wrap gap-3 paragraph-xs">
+              {j.open.ad ? <a href={j.open.ad} target="_blank" rel="noreferrer" className="underline text-primary">Open the ad in Ads Manager ↗</a> : null}
+              {j.open.campaign ? <a href={j.open.campaign} target="_blank" rel="noreferrer" className="underline text-primary">Open its campaign ↗</a> : null}
+            </p>
+          ) : null}
+          {j.posts?.booked_now?.length ? (
+            <BookedPosts posts={j.posts.booked_now} busy={busy}
+              onCancel={(postId) => void run(`cancel-${postId}`, () => cancelPost(sessionId!, tenantId, postId))} />
+          ) : null}
+          {j.state !== 'launched' && j.posts?.unbooked_note ? <NeedsYou>{j.posts.unbooked_note}</NeedsYou> : null}
           {j.state === 'launched' && j.launch.link ? (
             <a href={j.launch.link} target="_blank" rel="noreferrer" className="self-start paragraph-xs underline text-primary">
               Where it runs ↗
@@ -576,6 +669,43 @@ function PostSchedule({ j, when, setWhen, platforms, setPlatforms, times, busy, 
           Mia suggests {String(t.hour).padStart(2, '0')}:00 for {PLATFORM_NAME[t.k]}: {t.why}.{' '}
           <button type="button" className="underline" onClick={() => applyTip(t.hour)}>Use it</button>
         </p>
+      ))}
+    </div>
+  )
+}
+
+// A campaign post Mia booked: when, who holds it, a link to see it, and Cancel. Agency has no Posts page, so this is
+// where a booked post is seen and stopped (test run 10 Dec). Cancelling frees the job to be booked again.
+function BookedPosts({ posts, busy, onCancel }: { posts: BookedPost[]; busy: string | null; onCancel: (postId: string) => void }) {
+  const [asking, setAsking] = useState<string | null>(null) // Cancel asks once before it stops the post
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="paragraph-xs text-tertiary">Booked posts</p>
+      {posts.map((x) => (
+        <div key={x.post_id} className="flex flex-wrap items-center gap-2 rounded-md border border-secondary px-2 py-1 paragraph-xs">
+          <span className="text-primary">{PLATFORM_NAME[x.platform as 'facebook' | 'instagram'] ?? x.platform}</span>
+          <span className="text-secondary">
+            {x.at ? new Date(x.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''}
+            {' · '}{x.status === 'scheduled' ? (x.held_by === 'facebook' ? 'in Facebook’s queue' : 'Mia posts it at the time') : x.status}
+          </span>
+          {x.planner ? <a href={x.planner} target="_blank" rel="noreferrer" className="underline text-primary">See it in Meta’s Planner ↗</a> : null}
+          {x.link ? <a href={x.link} target="_blank" rel="noreferrer" className="underline text-primary">Open the post ↗</a> : null}
+          {x.can_cancel && asking !== x.post_id ? (
+            <Button size="sm" variant="ghost" onClick={() => setAsking(x.post_id)}>Cancel this post</Button>
+          ) : null}
+          {x.can_cancel && asking === x.post_id ? (
+            <>
+              <span className="text-secondary">
+                {posts.filter((y) => y.can_cancel).length === 1
+                  ? 'It won’t go out, and the job can be booked again.'
+                  : 'It won’t go out. The job’s other posts stay booked.'}
+              </span>
+              <Button size="sm" variant="primary" loading={busy === `cancel-${x.post_id}`}
+                onClick={() => { setAsking(null); onCancel(x.post_id) }}>Yes, cancel it</Button>
+              <Button size="sm" variant="ghost" onClick={() => setAsking(null)}>Keep it</Button>
+            </>
+          ) : null}
+        </div>
       ))}
     </div>
   )

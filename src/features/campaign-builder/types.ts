@@ -681,6 +681,35 @@ export interface LaunchJob {
   clickup_url?: string | null // a job worked in ClickUp: its task
   // a Facebook / Instagram post job: what each post says and where it goes, from its captions in Flex now (10 Dec)
   posts?: PostPlan | null
+  // what the files linked on the Flex task are for, by the folder they sit in (10 Dec)
+  linked?: { also_for: string[]; unknown: number; outside: number; note: string } | null
+  // its Flex task also has Meta ad files: Mia offers to make that ad (10 Dec)
+  ad_offer?: AdOffer | null
+  /** Straight to it in Meta's Ads Manager, once pushed. */
+  open?: { ad?: string; campaign?: string }
+  made_from?: string | null // an ad made from this post job's files
+}
+
+export interface AdOffer {
+  phase: string
+  files: number
+  linked?: string // "1 folder", "3 files": what the links are
+  made: string | null
+  blocker: string | null
+}
+
+export interface AdFromPostPreview {
+  asset_id: string
+  name: string
+  ad_name: string
+  phase: string
+  link: string
+  file_ids: string[]
+  lines: string[]
+  /** The ad's words, taken from the post in Flex (null when the post has none): sent back with the Yes. */
+  words: { headline: string | null; text: string | null }
+  /** The words as shown, each saying where it came from. */
+  word_lines: string[]
 }
 
 export interface PostPlan {
@@ -692,6 +721,21 @@ export interface PostPlan {
   flex_note?: string // the caption was typed into Flex's platform box; Mia reads it as the caption
   files: number
   booked?: { key: string; post_id: string | null; at: string }[] | null
+  /** The job's posts as Mia's posts hold them now, each with Cancel and a link to open it (test run 10 Dec). */
+  booked_now?: BookedPost[]
+  /** Mia's booking was removed but Flex still shows Live: set it back to Ready to launch in Flex. */
+  unbooked_note?: string
+}
+
+export interface BookedPost {
+  post_id: string
+  platform: string
+  status: string
+  at: string | null
+  held_by: 'facebook' | 'mia'
+  can_cancel: boolean
+  link?: string // the post itself, once it is out
+  planner?: string // the Page's Planner in Meta, while Facebook holds it
 }
 
 export interface PostTimes {
