@@ -1011,6 +1011,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
         return true
       } catch (error) {
         logger.error('[SESSION] Delete workspace error:', error)
+        if ((error as { forPerson?: boolean })?.forPerson) throw error // the delete window shows its words
         setState((prev) => ({
           ...prev,
           error: error instanceof Error ? error.message : 'Failed to delete workspace',

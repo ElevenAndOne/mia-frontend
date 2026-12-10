@@ -391,7 +391,11 @@ export const deleteWorkspace = async (
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}))
-    throw new Error(errorData.message || `Delete workspace failed: ${response.status}`)
+    const err = new Error(errorData.detail || errorData.message || `Delete workspace failed: ${response.status}`)
+    // 409: posts still on the Page's Facebook schedule; nothing was deleted, and the message says what to do
+    // (audit, 9 Dec 2026). The delete window shows it instead of "Failed to delete".
+    if (response.status === 409) (err as Error & { forPerson?: boolean }).forPerson = true
+    throw err
   }
   // account_deleted: a Basic profile was the person's whole Mia account (1 Oct 2026).
   return response.json().catch(() => ({}))
