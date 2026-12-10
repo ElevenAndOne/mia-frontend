@@ -11,7 +11,7 @@ import {
 import type { PushCheck } from '../../campaigns/types'
 import * as api from '../api'
 import { CopyButton } from './copy-button'
-import type { LaunchJob } from '../types'
+import type { LaunchJob, PostTimes } from '../types'
 import { NeedsYou, channelLabel, day, phaseTag } from './parts'
 
 // Launching a job (plan §8.2), shown under its row on the Studio page (Studio and Launch are one page since 19 Oct;
@@ -27,6 +27,9 @@ import { NeedsYou, channelLabel, day, phaseTag } from './parts'
 type Preview = Awaited<ReturnType<typeof fetchMetaPushPreview>> | Awaited<ReturnType<typeof fetchGooglePushPreview>>
 const PREVIEWS = new Map<string, { at: number; p: Promise<Preview> }>()
 const PREVIEW_FOR_MS = 30_000
+// Mia's suggested post times, one read per campaign for every post card (the backend reads Meta at most hourly)
+const POST_TIMES = new Map<string, Promise<PostTimes | null>>()
+const PLATFORM_NAME = { facebook: 'Facebook', instagram: 'Instagram' } as const
 
 export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob; campaignId: string; onDone: () => Promise<void>; bare?: boolean }) {
   const { sessionId, activeWorkspace } = useSession()
@@ -40,6 +43,21 @@ export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob;
   const [creative, setCreative] = useState('')
   const [when, setWhen] = useState(() => (j.launch_date ? `${j.launch_date}T09:00` : ''))
   const [manualLink, setManualLink] = useState('')
+  // where a caption that names no platform goes: the PM says (never Mia), 10 Dec
+  const [platforms, setPlatforms] = useState<('facebook' | 'instagram')[]>([])
+  const [postTimes, setPostTimes] = useState<PostTimes | null>(null)
+  const posting = j.state === 'taken_in' && j.route === 'schedule'
+  useEffect(() => {
+    if (!posting || !sessionId || !tenantId) return
+    let cached = POST_TIMES.get(campaignId)
+    if (!cached) {
+      cached = api.fetchPostTimes(sessionId, tenantId, campaignId).catch(() => null) // a suggestion is extra
+      POST_TIMES.set(campaignId, cached)
+    }
+    let live = true
+    void cached.then((t) => { if (live) setPostTimes(t) })
+    return () => { live = false }
+  }, [posting, sessionId, tenantId, campaignId])
   // the day a job worked outside Flex went out: its launch date if that has passed, else today (18 Nov)
   const [markDay, setMarkDay] = useState(() => {
     const today = new Date().toISOString().slice(0, 10)
@@ -157,7 +175,11 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
   }
   const schedule = () =>
     run('schedule', () =>
-      api.launchAction(sessionId!, tenantId, campaignId, 'schedule', { asset_id: j.asset_id, when: new Date(when).toISOString() }),
+      api.launchAction(sessionId!, tenantId, campaignId, 'schedule', {
+        // the time as typed: the client's own clock (Mia adds their zone), never the browser's (review 10 Dec)
+        // platforms only while Mia asks where it goes: a stale tick never overrides what Flex names
+        asset_id: j.asset_id, when, ...(j.posts?.ask_platforms && platforms.length ? { platforms } : {}),
+      }),
     )
   const mark = () => run('mark', () => api.launchAction(sessionId!, tenantId, campaignId, 'mark', { asset_id: j.asset_id, link: manualLink || null }))
   const markLive = () =>
@@ -413,17 +435,9 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
             </div>
           ) : null}
 
-          {j.state === 'taken_in' && j.route === 'schedule' && !unsure.length ? (
-            <div className="flex flex-wrap items-end gap-2">
-              <label className="flex flex-col gap-1 paragraph-xs text-tertiary">
-                Post on
-                <input type="datetime-local" className="rounded-md border border-secondary bg-primary px-2 py-1 paragraph-sm text-primary"
-                  value={when} onChange={(e) => setWhen(e.target.value)} />
-              </label>
-              <Button size="sm" variant="primary" loading={busy === 'schedule'} disabled={!when} onClick={() => void schedule()}>
-                Schedule on Facebook / Instagram
-              </Button>
-            </div>
+          {posting && !unsure.length ? (
+            <PostSchedule j={j} when={when} setWhen={setWhen} platforms={platforms} setPlatforms={setPlatforms}
+              times={postTimes} busy={busy === 'schedule'} onSchedule={() => void schedule()} />
           ) : null}
 
           {j.state === 'taken_in' && j.route === 'manual' ? (
@@ -503,6 +517,70 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
 
 // What the Meta ad will look like (E34): the picture (each size, when there are several), the text above it and the
 // headline under it, as in the feed. Missing words show as a gap to fill, never as blank.
+// A Facebook / Instagram post: each post's words and where it goes (the job's captions in Flex now), the day from Flex,
+// the time the PM picks with Mia's suggestion beside it, and Facebook / Instagram when Flex names neither (10 Dec).
+function PostSchedule({ j, when, setWhen, platforms, setPlatforms, times, busy, onSchedule }: {
+  j: LaunchJob; when: string; setWhen: (v: string) => void
+  platforms: ('facebook' | 'instagram')[]; setPlatforms: (v: ('facebook' | 'instagram')[]) => void
+  times: PostTimes | null; busy: boolean; onSchedule: () => void
+}) {
+  const p = j.posts
+  const chosen = p?.ask_platforms ? platforms : [...new Set((p?.plan ?? []).map((x) => x.platform))]
+  const blocked = !!p?.problem && !p.ask_platforms
+  const tips = chosen.map((k) => times?.suggested?.[k] ? { k, ...times.suggested[k]! } : null).filter(Boolean) as
+    { k: 'facebook' | 'instagram'; hour: number; why: string }[]
+  const applyTip = (hour: number) => setWhen(`${(when || `${j.launch_date ?? ''}T09:00`).slice(0, 10)}T${String(hour).padStart(2, '0')}:00`)
+  return (
+    <div className="flex flex-col gap-2">
+      {p?.flex_note ? <p className="paragraph-xs text-tertiary">{p.flex_note}</p> : null}
+      {blocked ? <NeedsYou>{p!.problem}</NeedsYou> : null}
+      {(p?.ask_platforms ? p.unnamed : []).map((text, i) => (
+        <div key={`unnamed-${i}`} className="rounded-md border border-secondary px-2 py-1">
+          <p className="paragraph-sm whitespace-pre-wrap text-primary">{text}</p>
+        </div>
+      ))}
+      {(p?.ask_platforms ? [] : p?.plan ?? []).map((x) => (
+        <div key={`${x.platform}-${x.n}`} className="rounded-md border border-secondary px-2 py-1">
+          <p className="paragraph-xs text-tertiary">
+            {PLATFORM_NAME[x.platform]}{x.n > 1 ? ` (post ${x.n}, a day later)` : ''}{x.booked ? ' · already booked, stays at its time' : ''}
+          </p>
+          <p className="paragraph-sm whitespace-pre-wrap text-primary">{x.text}</p>
+        </div>
+      ))}
+      {p?.ask_platforms ? (
+        <div className="flex flex-col gap-1">
+          <p className="paragraph-xs text-secondary">Flex doesn’t say where this caption goes. Post it on:</p>
+          <div className="flex gap-3">
+            {p.offered.map((k) => (
+              <label key={k} className="flex items-center gap-1 paragraph-sm text-primary">
+                <input type="checkbox" checked={platforms.includes(k)}
+                  onChange={(e) => setPlatforms(e.target.checked ? [...platforms, k] : platforms.filter((x) => x !== k))} />
+                {PLATFORM_NAME[k]}
+              </label>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 paragraph-xs text-tertiary">
+          Post on, their time{times?.timezone ? ` (${times.timezone})` : ''}{j.launch_date ? ` · go-live in Flex: ${day(j.launch_date)}` : ''}
+          <input type="datetime-local" className="rounded-md border border-secondary bg-primary px-2 py-1 paragraph-sm text-primary"
+            value={when} onChange={(e) => setWhen(e.target.value)} />
+        </label>
+        <Button size="sm" variant="primary" loading={busy} disabled={!when || blocked || !chosen.length} onClick={onSchedule}>
+          Schedule on {chosen.length ? chosen.map((k) => PLATFORM_NAME[k]).join(' and ') : 'Facebook / Instagram'}
+        </Button>
+      </div>
+      {tips.map((t) => (
+        <p key={t.k} className="paragraph-xs text-secondary">
+          Mia suggests {String(t.hour).padStart(2, '0')}:00 for {PLATFORM_NAME[t.k]}: {t.why}.{' '}
+          <button type="button" className="underline" onClick={() => applyTip(t.hour)}>Use it</button>
+        </p>
+      ))}
+    </div>
+  )
+}
+
 function AdPreview({ images, headline, text, cta }: { images: string[]; headline: string | null; text: string | null; cta: string | null }) {
   const button = cta ? cta.toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : null
   return (

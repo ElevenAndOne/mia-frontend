@@ -679,6 +679,24 @@ export interface LaunchJob {
   launch: { launched_at?: string; how?: string; link?: string | null; launched_by?: string; unsure?: string[]; link_note?: string }
   flex_url?: string | null
   clickup_url?: string | null // a job worked in ClickUp: its task
+  // a Facebook / Instagram post job: what each post says and where it goes, from its captions in Flex now (10 Dec)
+  posts?: PostPlan | null
+}
+
+export interface PostPlan {
+  plan: { platform: 'facebook' | 'instagram'; text: string; n: number; key: string; booked: boolean }[]
+  problem: string | null
+  ask_platforms: boolean // its caption names no platform: the PM says Facebook, Instagram or both
+  offered: ('facebook' | 'instagram')[]
+  unnamed: string[] // captions naming no platform, shown while the PM says where they go
+  flex_note?: string // the caption was typed into Flex's platform box; Mia reads it as the caption
+  files: number
+  booked?: { key: string; post_id: string | null; at: string }[] | null
+}
+
+export interface PostTimes {
+  timezone: string
+  suggested: Record<'facebook' | 'instagram', { hour: number; why: string } | null>
 }
 
 export interface LaunchState {

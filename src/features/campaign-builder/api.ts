@@ -1,7 +1,7 @@
 // The new campaign page's calls: /api/tenants/{t}/campaign-builder (staff only while tested).
 
 import { apiFetch } from '../../utils/api'
-import type { Board, BriefField, BuildState, FlexWaiting, KpiGroup, LaunchState, PlanOp, ResultsState, StudioDrive, StudioState } from './types'
+import type { Board, BriefField, BuildState, FlexWaiting, KpiGroup, LaunchState, PlanOp, PostTimes, ResultsState, StudioDrive, StudioState } from './types'
 
 const base = (tenantId: string) => `/api/tenants/${tenantId}/campaign-builder`
 const json = (sessionId: string) => ({ 'X-Session-ID': sessionId, 'Content-Type': 'application/json' })
@@ -484,6 +484,11 @@ export async function repricePlan(sessionId: string, tenantId: string, campaignI
 
 export async function fetchLaunch(sessionId: string, tenantId: string, campaignId: string): Promise<LaunchState> {
   return check(await apiFetch(`${base(tenantId)}/${campaignId}/launch`, { headers: { 'X-Session-ID': sessionId } }))
+}
+
+// Mia's suggested post time per network, from the client's own posts (the Schedule card, 10 Dec)
+export async function fetchPostTimes(sessionId: string, tenantId: string, campaignId: string): Promise<PostTimes> {
+  return check(await apiFetch(`${base(tenantId)}/${campaignId}/launch/post-times`, { headers: { 'X-Session-ID': sessionId } }))
 }
 
 // Mark every listed job worked outside Flex live at once, each on its own launch day (25 Nov)
