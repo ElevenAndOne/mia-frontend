@@ -9,6 +9,7 @@ import {
   pushChannelActionToMeta,
 } from '../../campaigns/services/campaign-api'
 import type { PushCheck } from '../../campaigns/types'
+import { jobRefusals } from '../../campaigns/utils/meta-push-jobs'
 import * as api from '../api'
 import { CopyButton } from './copy-button'
 import type { AdFromPostPreview, BookedPost, LaunchJob, PostTimes } from '../types'
@@ -200,7 +201,9 @@ export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob;
   }, [canPush, autoChecked, sessionId])
   const push = () => {
     const where = j.route === 'meta' ? 'Meta' : 'Google Ads'
-    if (!window.confirm(`Push every ready ad on this ${channelLabel(j.channel)} channel to ${where} as PAUSED? Nothing runs until someone switches it on in ${where}.`)) return
+    // how they go: one Meta campaign per job, or one for the channel (11 Dec), as Mia's check says
+    const how = (checks ?? []).find((c) => c.code === 'structure')?.message
+    if (!window.confirm(`Push every ready ad on this ${channelLabel(j.channel)} channel to ${where} as PAUSED? Nothing runs until someone switches it on in ${where}.${how ? `\n\n${how}` : ''}`)) return
     void run('push', async () => {
       // The workflow finishing is not the push working: Meta/Google can refuse a step and the result
       // comes back with success false, which used to read as "Pushed" (sweep 12 Nov).
@@ -220,6 +223,10 @@ export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob;
 Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
           r = await pushChannelActionToMeta(sessionId!, tenantId, campaignId, j.action_id, { ...opts, checked_ads_manager: true })
         }
+        const refused = jobRefusals(r)
+        if (r?.per_job && !r.success) {
+          throw new Error(`Meta refused every job: ${refused.join(' ')} Nothing is spending; anything it made is paused.`)
+        }
         if (!r?.success) {
           const why = r?.stage === 'campaign' ? r.campaign : r?.stage === 'adset' ? r.adset : undefined
           // a step that never reported back isn't a refusal: its own message says to check Ads Manager (review 16 Nov)
@@ -234,7 +241,9 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
         const tall = feedOnly
           ? ` Meta didn't take the 9:16 file for ${feedOnly} ad${feedOnly === 1 ? '' : 's'}, so ${feedOnly === 1 ? 'it shows' : 'they show'} the feed file everywhere: check the placements in Ads Manager.`
           : ''
-        setNote((made < tried
+        setNote((refused.length
+          ? `Pushed to Meta, paused, one campaign per job, except: ${refused.join(' ')}`
+          : made < tried
           ? `Pushed to Meta, paused, but only ${made} of ${tried} ads were made. Check the others in Meta Ads Manager.`
           : `Pushed to Meta, paused. Switch it on there when you're ready.`) + tall)
       } else {

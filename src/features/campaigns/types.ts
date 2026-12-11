@@ -334,6 +334,9 @@ export interface MetaPushResult {
   adset?: MetaStageResult
   ads?: MetaStageResult[]
   ads_created?: number
+  // one Meta campaign per job (11 Dec): each job's own result; success is true when any job went
+  per_job?: boolean
+  jobs?: (MetaPushResult & { asset_id: string; name: string | null })[]
 }
 
 export interface MetaPushAudience {
@@ -445,6 +448,18 @@ export interface MetaPushPreview {
   flight_end: string | null
   campaign_name: string
   reuses_existing: boolean
+  // one Meta campaign per job (11 Dec): each job's own name, dates and budget
+  structure?: 'per_job' | 'per_channel'
+  jobs?: {
+    asset_id: string
+    job_id: string | null
+    name: string
+    lifetime_budget: number | null
+    budget_from: string | null
+    flight_start: string | null
+    flight_end: string | null
+    reuse_campaign_id: string | null
+  }[]
   audience: MetaPushAudience
   ads: {
     asset_id: string

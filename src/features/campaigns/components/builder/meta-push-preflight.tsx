@@ -8,6 +8,7 @@ import {
 } from '../../services/campaign-api'
 import { useCampaignWorkspace } from '../../contexts/campaign-context'
 import type { MetaPushPreview, MetaPushResult } from '../../types'
+import { jobRefusals } from '../../utils/meta-push-jobs'
 import { moneySign } from '../../../campaign-builder/components/parts'
 
 const META = '#0866FF'
@@ -206,13 +207,21 @@ export const MetaPushPreflight = ({ actionId, onClose }: Props) => {
                 Created {result.ads_created ?? 0} paused ad{(result.ads_created ?? 0) === 1 ? '' : 's'}.
               </p>
               <p className="paragraph-xs text-utility-success-700 mt-1">Review and publish in Meta Ads Manager — nothing is live yet.</p>
+              {jobRefusals(result).map((w) => (
+                <p key={w} className="paragraph-xs text-utility-warning-700 mt-1">{w}</p>
+              ))}
               {(result.ads ?? []).filter(a => a.success && a.data?.placement_note).map((a, i) => (
                 <p key={i} className="paragraph-xs text-utility-warning-700 mt-1">{a.data?.placement_note}</p>
               ))}
             </div>
           ) : (
             <div className="bg-utility-error-100 border border-utility-error-300 rounded-lg p-4 mb-4">
-              <p className="subheading-md text-utility-error-700">Push failed at the {result.stage} step.</p>
+              <p className="subheading-md text-utility-error-700">
+                {result.per_job ? 'Meta refused every job.' : `Push failed at the ${result.stage} step.`}
+              </p>
+              {jobRefusals(result).map((w) => (
+                <p key={w} className="paragraph-xs text-utility-error-700 mt-1">{w}</p>
+              ))}
               {(() => {
                 // Meta's reason, or the timed-out note ("check Ads Manager before pushing again"), sweep 12 Nov
                 const why = result.stage === 'campaign' ? result.campaign : result.stage === 'adset' ? result.adset : undefined
@@ -287,6 +296,18 @@ export const MetaPushPreflight = ({ actionId, onClose }: Props) => {
                   </p>
                 )}
                 <p className="paragraph-xs text-tertiary mt-0.5">{preview.flight_start ?? 'now'} → {preview.flight_end ?? '?'}</p>
+                {/* one Meta campaign per job (11 Dec): each job's own dates and budget */}
+                {preview.jobs?.length ? (
+                  <ul className="mt-1 space-y-0.5">
+                    {preview.jobs.map((j) => (
+                      <li key={j.asset_id} className="paragraph-xs text-secondary">
+                        <span className="text-primary">{j.name}</span>: {j.flight_start ?? 'now'} → {j.flight_end ?? '?'},{' '}
+                        {j.lifetime_budget ? `${moneySign(preview.currency)}${j.lifetime_budget.toLocaleString()}` : 'no budget yet'}
+                        {j.budget_from ? ` (${j.budget_from})` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
             </div>
 
