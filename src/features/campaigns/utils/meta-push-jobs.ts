@@ -12,6 +12,10 @@ export function jobRefusals(r: MetaPushResult | null | undefined): string[] {
       const why = j.stage === 'campaign' ? j.campaign : j.stage === 'adset' ? j.adset : (j.ads ?? []).find((a) => !a.success)
       const step = j.stage === 'adset' ? 'ad set' : j.stage ?? 'ad'
       const reason = why?.message || why?.error
+      // a step that never reported back isn't a refusal: Meta may have made it (check Ads Manager)
+      if (why?.error === 'timed_out' || why?.error === 'cut_off') {
+        return `${j.name ?? 'A job'}: Meta didn't answer in time at the ${step} step. ${why.message ?? 'Check Ads Manager before pushing again.'}`
+      }
       return `${j.name ?? 'A job'}: Meta refused it at the ${step} step${reason ? `: ${reason}` : ''}.`
     })
 }

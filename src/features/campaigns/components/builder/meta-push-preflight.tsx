@@ -287,7 +287,7 @@ export const MetaPushPreflight = ({ actionId, onClose }: Props) => {
                 <span className={fieldLabel}>Budget & flight</span>
                 {currencyClash ? (
                   <label className="block">
-                    <span className="paragraph-xs text-secondary">Lifetime budget in {preview.currency}</span>
+                    <span className="paragraph-xs text-secondary">Lifetime budget{preview.structure === 'per_job' ? ' for each job' : ''} in {preview.currency}</span>
                     <input type="number" min={0} value={typedBudget} onChange={(e) => setTypedBudget(e.target.value)} className={inputCls} />
                   </label>
                 ) : (

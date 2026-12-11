@@ -203,7 +203,7 @@ export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob;
     const where = j.route === 'meta' ? 'Meta' : 'Google Ads'
     // how they go: one Meta campaign per job, or one for the channel (11 Dec), as Mia's check says
     const how = (checks ?? []).find((c) => c.code === 'structure')?.message
-    if (!window.confirm(`Push every ready ad on this ${channelLabel(j.channel)} channel to ${where} as PAUSED? Nothing runs until someone switches it on in ${where}.${how ? `\n\n${how}` : ''}`)) return
+    if (!window.confirm(`Push every ready ad on this ${channelLabel(j.channel)} channel to ${where} as PAUSED? Nothing runs until someone switches it on in ${where}.${how ? `\n\n${how}` : ''}${perJob && currencyClash && Number(typedBudget) > 0 ? `\n\nEach job gets the ${typedBudget} you typed as its own lifetime budget.` : ''}`)) return
     void run('push', async () => {
       // The workflow finishing is not the push working: Meta/Google can refuse a step and the result
       // comes back with success false, which used to read as "Pushed" (sweep 12 Nov).
@@ -274,6 +274,7 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
   // The plan's budget is in another currency than the ad account's: the PM types it in the account's (review 16 Nov:
   // the block said "type it on this push" and there was nowhere to type it)
   const currencyClash = (checks ?? []).some((c) => c.code === 'budget_currency_mismatch')
+  const perJob = j.route === 'meta' && (checks ?? []).some((c) => c.code === 'structure' && /^One Meta campaign per job/.test(c.message))
   const blocking = (checks ?? []).filter(
     (c) => c.severity === 'block' && !(c.code === 'budget_currency_mismatch' && Number(typedBudget) > 0),
   )
@@ -459,7 +460,8 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
               )}
               {currencyClash ? (
                 <label className="flex flex-wrap items-center gap-2 paragraph-xs text-secondary">
-                  {j.route === 'meta' ? 'Lifetime' : 'Daily'} budget in {pushCcy ?? "the account's currency"}
+                  {/* one Meta campaign per job: the number typed is each job's own, never shared out (review 11 Dec) */}
+                  {j.route === 'meta' ? 'Lifetime' : 'Daily'} budget{perJob ? ' for each job' : ''} in {pushCcy ?? "the account's currency"}
                   <input
                     type="number"
                     min={0}
@@ -533,6 +535,7 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
           ) : null}
 
           {j.linked?.note ? <p className="paragraph-xs text-secondary">{j.linked.note}</p> : null}
+          {j.channel_clash && j.state !== 'launched' ? <NeedsYou>{j.channel_clash}</NeedsYou> : null}
           {j.made_from ? <p className="paragraph-xs text-secondary">Made from {j.made_from}&apos;s files in Flex (no new studio work).</p> : null}
           {j.ad_offer ? (
             <AdFromPost j={j} campaignId={campaignId} busy={busy} run={run} />

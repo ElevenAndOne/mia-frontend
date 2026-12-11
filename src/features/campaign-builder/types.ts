@@ -683,6 +683,8 @@ export interface LaunchJob {
   posts?: PostPlan | null
   // what the files linked on the Flex task are for, by the folder they sit in (10 Dec)
   linked?: { also_for: string[]; unknown: number; outside: number; note: string } | null
+  /** Flex's Format says one thing and its Channel another: Mia goes by the Channel, with the fix (11 Dec). */
+  channel_clash?: string
   // its Flex task also has Meta ad files: Mia offers to make that ad (10 Dec)
   ad_offer?: AdOffer | null
   /** Straight to it in Meta's Ads Manager, once pushed. */
