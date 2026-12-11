@@ -302,6 +302,18 @@ export async function saveAdWords(sessionId: string, tenantId: string, campaignI
   )
 }
 
+// The link people land on, set or changed on a paid ad that isn't out yet, at any stage (11 Dec: an organic post
+// Flex made a paid ad after its files came in had nowhere to type it). Mia adds the tracking tags.
+export async function saveAdLink(sessionId: string, tenantId: string, campaignId: string, assetId: string, link: string) {
+  return check<{ ok: boolean; name: string; final_url: string | null; taken_in: boolean; note?: string }>(
+    await apiFetch(`${base(tenantId)}/${campaignId}/launch/link`, {
+      method: 'POST',
+      headers: json(sessionId),
+      body: JSON.stringify({ asset_id: assetId, link }),
+    }),
+  )
+}
+
 // Where this client's ads run: asked once on the first push and saved for the workspace (23 Nov)
 export async function saveAdCountries(sessionId: string, tenantId: string, countries: string[]) {
   return check<{ countries: string[] }>(

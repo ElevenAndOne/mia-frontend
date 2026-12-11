@@ -420,6 +420,18 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
             />
           ) : null}
 
+          {(j.route === 'meta' || j.route === 'google') && j.state === 'taken_in' && !j.open?.ad ? (
+            <AdLink
+              key={`${j.asset_id}:${j.final_url ?? ''}`}
+              link={j.final_url ?? null}
+              saving={busy === 'link'}
+              onSave={(l) => run('link', () => api.saveAdLink(sessionId!, tenantId, campaignId, j.asset_id, l), () => {
+                setChecks(null) // a new link: Mia checks again by herself
+                setAutoChecked(false)
+              })}
+            />
+          ) : null}
+
           {pushable ? (
             // Mia checks by herself when this opens, and Push lights only once nothing blocks it (E34: "Push" led
             // before any check had run)
@@ -768,6 +780,39 @@ function CountriesQuestion({ message, suggest, onSave, saving }: {
   )
 }
 
+
+// The link people land on, for an ad whose files are in (11 Dec): set or changed here until it is pushed. Flex has no
+// field for it; Mia adds the tracking tags.
+function AdLink({ link, saving, onSave }: { link: string | null; saving: boolean; onSave: (l: string) => void }) {
+  const missing = !link
+  const [open, setOpen] = useState(missing)
+  const [value, setValue] = useState(link ?? '')
+  if (!open) {
+    return (
+      // the link itself is on the card's "Tracked link" line: only the way to change it here
+      <button type="button" className="self-start paragraph-xs text-tertiary underline hover:text-primary" onClick={() => setOpen(true)}>
+        Change the link people land on
+      </button>
+    )
+  }
+  return (
+    <div className={`flex flex-col gap-2 rounded-lg border p-2 ${missing ? 'border-utility-warning-300' : 'border-secondary'}`}>
+      <label className="flex flex-col gap-1 paragraph-xs text-secondary">
+        The link people land on{missing ? ': the push needs it' : ''}
+        <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="https://… (Mia adds the tracking tags)"
+          className="rounded-md border border-secondary bg-primary px-2 py-1 paragraph-sm text-primary" />
+      </label>
+      <span className="flex gap-2">
+        <Button size="sm" variant="primary" loading={saving} disabled={!value.trim()} onClick={() => onSave(value.trim())}>
+          Save link
+        </Button>
+        {!missing ? (
+          <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+        ) : null}
+      </span>
+    </div>
+  )
+}
 
 // The ad's words as the push uses them (23 Nov): one quiet line when they're there, the two boxes open when one is
 // missing (a job added by hand or from ClickUp has none, and the push blocks on that).
