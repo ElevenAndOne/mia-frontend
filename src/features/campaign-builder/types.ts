@@ -656,7 +656,13 @@ export interface LaunchJob {
   job_id?: string | null
   names?: JobNames | null
   // the ad's words as the push uses them; typed on the card when missing (23 Nov)
-  words?: { headline: string | null; text: string | null } | null
+  // text_from: the text is the studio's caption in Flex; text_choices: Flex has several and the person picks
+  words?: {
+    headline: string | null
+    text: string | null
+    text_from?: string | null
+    text_choices?: { label: string; text: string }[]
+  } | null
   phase: string
   channel: string
   // elsewhere: a job worked outside Flex (in ClickUp, or made before the campaign moved), marked live by hand (18 Nov)

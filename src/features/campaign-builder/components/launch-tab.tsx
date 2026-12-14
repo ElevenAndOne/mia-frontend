@@ -926,9 +926,14 @@ function AdLink({ link, saving, onSave }: { link: string | null; saving: boolean
 // The ad's words as the push uses them (23 Nov): one quiet line when they're there, the two boxes open when one is
 // missing (a job added by hand or from ClickUp has none, and the push blocks on that).
 function AdWords({ words, saving, onSave }: {
-  words: { headline: string | null; text: string | null } | null
+  words: {
+    headline: string | null
+    text: string | null
+    text_from?: string | null
+    text_choices?: { label: string; text: string }[]
+  } | null
   saving: boolean
-  onSave: (w: { headline: string; text: string }) => void
+  onSave: (w: { headline: string; text?: string }) => void
 }) {
   const missing = !words?.headline || !words?.text
   const [open, setOpen] = useState(missing)
@@ -939,6 +944,7 @@ function AdWords({ words, saving, onSave }: {
       <p className="paragraph-xs text-tertiary [overflow-wrap:anywhere]">
         Ad words: <span className="text-primary">{words?.headline}</span> · {words?.text?.slice(0, 80)}
         {(words?.text?.length ?? 0) > 80 ? '…' : ''}{' '}
+        {words?.text_from ? "(the studio's caption in Flex) " : ''}
         <button type="button" className="underline hover:text-primary" onClick={() => setOpen(true)}>
           Edit
         </button>
@@ -958,9 +964,26 @@ function AdWords({ words, saving, onSave }: {
         <textarea value={text} rows={3} onChange={(e) => setText(e.target.value)}
           className="rounded-md border border-secondary bg-primary px-2 py-1 paragraph-sm text-primary" />
       </label>
+      {words?.text_from && text === (words?.text ?? '') ? (
+        <p className="paragraph-xs text-tertiary">This is {words.text_from}.</p>
+      ) : null}
+      {words?.text_choices?.length ? (
+        <div className="flex flex-col gap-1">
+          <p className="paragraph-xs text-secondary">
+            The studio's captions for this job in Flex. Which one is the ad's text?
+          </p>
+          {words.text_choices.map((c, i) => (
+            <button key={`${c.label}-${i}`} type="button" onClick={() => setText(c.text)}
+              className="rounded-md border border-secondary px-2 py-1 text-left paragraph-xs text-primary hover:bg-secondary [overflow-wrap:anywhere]">
+              <span className="text-secondary">{c.label}:</span> {c.text.slice(0, 160)}{c.text.length > 160 ? '…' : ''}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <span className="flex gap-2">
         <Button size="sm" variant="primary" loading={saving} disabled={!headline.trim() || !text.trim()}
-          onClick={() => onSave({ headline, text })}>
+          // the studio's caption left as it is isn't sent: the job keeps following Flex, whatever Flex has by now
+          onClick={() => onSave(words?.text_from && text === (words?.text ?? '') ? { headline } : { headline, text })}>
           Save words
         </Button>
         {!missing ? (
