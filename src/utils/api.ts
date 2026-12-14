@@ -23,9 +23,9 @@ async function isSessionStillValid(): Promise<boolean> {
   const sessionId = getStoredSessionId()
   if (!sessionId) return false
   try {
-    const resp = await fetch(
-      createApiUrl(`/api/session/validate?session_id=${encodeURIComponent(sessionId)}`)
-    )
+    const resp = await fetch(createApiUrl('/api/session/validate'), {
+      headers: { 'X-Session-ID': sessionId, 'ngrok-skip-browser-warning': 'any' },
+    })
     if (!resp.ok) return false
     const data = await resp.json()
     return data?.valid === true

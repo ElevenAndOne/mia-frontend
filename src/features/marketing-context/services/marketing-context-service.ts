@@ -7,8 +7,9 @@ import type {
   WebsiteScan,
 } from '../types'
 
-function tenantParam(tenantId?: string | null): string {
-  return tenantId ? `&tenant_id=${encodeURIComponent(tenantId)}` : ''
+// The session goes in the X-Session-ID header, never the address (logs, history): audit item 10, 10 Dec 2026.
+function tenantQuery(tenantId?: string | null): string {
+  return tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : ''
 }
 
 export async function fetchMarketingContext(
@@ -16,7 +17,8 @@ export async function fetchMarketingContext(
   tenantId?: string | null
 ): Promise<MarketingContext | null> {
   const response = await apiFetch(
-    `/api/marketing-context?session_id=${encodeURIComponent(sessionId)}${tenantParam(tenantId)}`
+    `/api/marketing-context${tenantQuery(tenantId)}`,
+    { headers: { 'X-Session-ID': sessionId } }
   )
   // Throw so the caller can warn the user instead of silently showing no brand
   // context (a 200 with an empty body is the real "nothing set yet" case) (#13).
@@ -33,8 +35,8 @@ export async function uploadBrandGuide(
   formData.append('file', file)
 
   const response = await apiFetch(
-    `/api/marketing-context/upload-brand-guide?session_id=${encodeURIComponent(sessionId)}${tenantParam(tenantId)}`,
-    { method: 'POST', body: formData }
+    `/api/marketing-context/upload-brand-guide${tenantQuery(tenantId)}`,
+    { method: 'POST', body: formData, headers: { 'X-Session-ID': sessionId } }
   )
 
   if (!response.ok) {
@@ -102,8 +104,8 @@ export async function saveManualOverrides(
 
 export async function refreshPlatformSnapshot(sessionId: string): Promise<void> {
   const response = await apiFetch(
-    `/api/marketing-context/refresh-snapshot?session_id=${encodeURIComponent(sessionId)}`,
-    { method: 'POST' }
+    `/api/marketing-context/refresh-snapshot`,
+    { method: 'POST', headers: { 'X-Session-ID': sessionId } }
   )
   if (!response.ok) throw new Error('Snapshot refresh failed')
 }
@@ -113,8 +115,8 @@ export async function findCompetitors(
   tenantId?: string | null
 ): Promise<string[]> {
   const response = await apiFetch(
-    `/api/marketing-context/find-competitors?session_id=${encodeURIComponent(sessionId)}${tenantParam(tenantId)}`,
-    { method: 'POST' }
+    `/api/marketing-context/find-competitors${tenantQuery(tenantId)}`,
+    { method: 'POST', headers: { 'X-Session-ID': sessionId } }
   )
   if (!response.ok) {
     const err = await response.json().catch(() => ({ detail: 'Search failed' }))

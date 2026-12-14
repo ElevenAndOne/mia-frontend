@@ -53,7 +53,7 @@ export interface SessionValidationResponse {
  */
 export const validateSession = async (sessionId: string): Promise<SessionValidationResponse> => {
   const response = await apiFetch(
-    `/api/session/validate?session_id=${encodeURIComponent(sessionId)}`,
+    `/api/session/validate`,
     {
       headers: createSessionHeaders(sessionId),
     }

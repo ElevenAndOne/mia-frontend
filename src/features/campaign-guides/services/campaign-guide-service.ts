@@ -1,8 +1,9 @@
 import { apiFetch } from '../../../utils/api'
 import type { CampaignGuide, CampaignGuideExtracted, CampaignUploadResult } from '../types'
 
-function tenantParam(tenantId?: string | null): string {
-  return tenantId ? `&tenant_id=${encodeURIComponent(tenantId)}` : ''
+// The session goes in the X-Session-ID header, never the address (logs, history): audit item 10, 10 Dec 2026.
+function tenantQuery(tenantId?: string | null): string {
+  return tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : ''
 }
 
 export async function uploadCampaignGuide(
@@ -14,8 +15,8 @@ export async function uploadCampaignGuide(
   formData.append('file', file)
 
   const response = await apiFetch(
-    `/api/campaign-guides/upload?session_id=${encodeURIComponent(sessionId)}${tenantParam(tenantId)}`,
-    { method: 'POST', body: formData }
+    `/api/campaign-guides/upload${tenantQuery(tenantId)}`,
+    { method: 'POST', body: formData, headers: { 'X-Session-ID': sessionId } }
   )
 
   if (!response.ok) {
@@ -59,7 +60,8 @@ export async function fetchCampaignGuides(
   tenantId?: string | null
 ): Promise<CampaignGuide[]> {
   const response = await apiFetch(
-    `/api/campaign-guides?session_id=${encodeURIComponent(sessionId)}${tenantParam(tenantId)}`
+    `/api/campaign-guides${tenantQuery(tenantId)}`,
+    { headers: { 'X-Session-ID': sessionId } }
   )
   // Throw so a failed load surfaces instead of looking like an empty guides
   // library, and a focus-refresh failure keeps the existing list (#13).
@@ -74,8 +76,8 @@ export async function deleteCampaignGuide(
   tenantId?: string | null
 ): Promise<void> {
   const response = await apiFetch(
-    `/api/campaign-guides/${guideId}?session_id=${encodeURIComponent(sessionId)}${tenantParam(tenantId)}`,
-    { method: 'DELETE' }
+    `/api/campaign-guides/${guideId}${tenantQuery(tenantId)}`,
+    { method: 'DELETE', headers: { 'X-Session-ID': sessionId } }
   )
   if (!response.ok) {
     const err = await response.json().catch(() => ({ detail: 'Delete failed' }))

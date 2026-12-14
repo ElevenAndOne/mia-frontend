@@ -41,7 +41,7 @@ export function SkillLearningPage({ sessionId }: Props) {
 
   useEffect(() => {
     if (!sessionId) return
-    apiFetch(`/api/marketing-context/skill-notes?session_id=${encodeURIComponent(sessionId)}`)
+    apiFetch(`/api/marketing-context/skill-notes`, { headers: { 'X-Session-ID': sessionId } })
       .then((r) => {
         if (!r.ok) throw new Error(`Failed to load skill notes (${r.status})`)
         return r.json()

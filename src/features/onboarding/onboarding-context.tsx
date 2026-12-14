@@ -165,7 +165,7 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({ children
 
       try {
         const response = await apiFetch(
-          `/api/onboarding/status?session_id=${encodeURIComponent(sessionId)}`,
+          `/api/onboarding/status`,
           {
             headers: { 'X-Session-ID': sessionId },
           }
@@ -227,7 +227,7 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({ children
     }))
 
     // Sync to server in background (fire-and-forget)
-    apiFetch(`/api/onboarding/advance?session_id=${encodeURIComponent(sessionId)}`, {
+    apiFetch(`/api/onboarding/advance`, {
       method: 'POST',
       headers: { 'X-Session-ID': sessionId },
     }).catch((err) => {
