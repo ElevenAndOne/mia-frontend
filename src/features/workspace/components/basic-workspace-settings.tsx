@@ -38,20 +38,24 @@ const Row = ({
   icon,
   title,
   sub,
+  wrapSub,
   children,
 }: {
   icon: ReactNode
   title: string
   sub?: ReactNode
+  /** Let the sub line wrap: for a note that must be read whole (the found-logo note). */
+  wrapSub?: boolean
   children?: ReactNode
 }) => (
-  <div className="flex items-center gap-3 px-3 py-3">
+  // A wrapping note keeps room to be read: on a narrow screen the buttons go under it.
+  <div className={`flex items-center gap-3 px-3 py-3 ${wrapSub ? 'flex-wrap' : ''}`}>
     <div className="w-8 h-8 rounded-lg bg-tertiary flex items-center justify-center shrink-0 text-secondary">
       {icon}
     </div>
-    <div className="min-w-0 flex-1">
+    <div className={`flex-1 ${wrapSub ? 'min-w-[14rem]' : 'min-w-0'}`}>
       <p className="subheading-md text-primary">{title}</p>
-      {sub && <p className="paragraph-xs text-quaternary truncate">{sub}</p>}
+      {sub && <p className={`paragraph-xs text-quaternary ${wrapSub ? '' : 'truncate'}`}>{sub}</p>}
     </div>
     {children && <div className="shrink-0 flex items-center gap-2">{children}</div>}
   </div>
@@ -157,6 +161,7 @@ export function BasicWorkspaceSettings({
           }
           title={workspaceName}
           sub={logoError ? logoError : found ? foundLogoNote(found) : 'One logo, used in Mia and on your posts'}
+          wrapSub={!!found && !logoError}
         >
           {canManage && (
             <button type="button" onClick={onRename} className={ghost}>

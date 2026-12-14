@@ -33,14 +33,17 @@ const OnboardingPage = ({ onComplete, onConnectPlatform }: OnboardingPageProps) 
     // default must not decide which onboarding a new sign-up sees. A failed read is retried,
     // then falls back to the experience the session already resolved for this workspace,
     // and never to 'team', which dropped a Basic owner into the ads onboarding (30 Sep 2026).
+    // When the session already knows the workspace's experience, one failed read is enough: the fallback is that same
+    // answer, and the view below retries and says so itself (14 Dec 2026: 8.7 s of blank page before the error card).
     const load = async () => {
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < (sessionExperience ? 1 : 3); attempt++) {
         const r = await fetchReadiness(sessionId)
         const got = r?.effective_experience ?? r?.experience
         if (got) {
           if (active) setExperience(got)
           return
         }
+        if (sessionExperience) break
         await new Promise((res) => setTimeout(res, 800 * (attempt + 1)))
         if (!active) return
       }
