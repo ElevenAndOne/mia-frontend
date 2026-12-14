@@ -5,6 +5,7 @@ import { Trash01 } from '../../../components/icon/trash-01'
 import { ChevronDown } from '../../../components/icon/chevron-down'
 import { apiFetch } from '../../../utils/api'
 import { PostingRhythmCard } from './posting-rhythm-card'
+import { foundLogoNote, foundLogoWhere, type KitLogo } from '../utils/logo-note'
 import { WhatsAppNumberCard } from './whatsapp-number-card'
 
 interface BasicWorkspaceSettingsProps {
@@ -119,20 +120,27 @@ export function BasicWorkspaceSettings({
   const fileRef = useRef<HTMLInputElement>(null)
   // The logo on their posts and the Page Mia reads, from the brand kit: one logo shows the same
   // here as on Brand (an older workspace may have the post logo only), and the Page is named.
-  const [kit, setKit] = useState<{ logo?: string | null; page?: string | null }>({})
+  const [kit, setKit] = useState<{ logo?: string | null; page?: string | null; found?: string | null }>({})
   useEffect(() => {
     let live = true
+    // A new upload (logoUrl changed): what the kit said about the last logo no longer applies until it's read again.
+    setKit((k) => ({ ...k, logo: null, found: null }))
     apiFetch(`/api/tenants/${tenantId}/brand-kit`, { headers: { 'X-Session-ID': sessionId } })
       .then((r) => (r.ok ? r.json() : null))
-      .then((k: { logo?: { cdn_url?: string } | null; facebook_page?: string | null } | null) => {
-        if (live && k) setKit({ logo: k.logo?.cdn_url ?? null, page: k.facebook_page ?? null })
+      .then((k: { logo?: KitLogo | null; facebook_page?: string | null } | null) => {
+        if (live && k)
+          setKit({ logo: k.logo?.cdn_url ?? null, page: k.facebook_page ?? null, found: foundLogoWhere(k.logo) })
       })
       .catch(() => undefined)
     return () => {
       live = false
     }
   }, [sessionId, tenantId, logoUrl])
-  const logo = logoUrl ?? kit.logo ?? null
+  // The kit's logo first, as on Brand: it's the one on posts, and its note says whether a person chose it. The app's own
+  // copy (workspace logo) shows while the kit loads, or for an older workspace with no kit logo.
+  const logo = kit.logo ?? logoUrl ?? null
+  // One Mia only found (the website read also copies it here when the app had none) isn't on their posts yet.
+  const found = kit.logo ? kit.found : null
   const fb = connectedPlatforms.filter((p) => /facebook|instagram/i.test(p)).length
   return (
     <div className="space-y-3">
@@ -148,7 +156,7 @@ export function BasicWorkspaceSettings({
             )
           }
           title={workspaceName}
-          sub={logoError ? logoError : 'One logo, used in Mia and on your posts'}
+          sub={logoError ? logoError : found ? foundLogoNote(found) : 'One logo, used in Mia and on your posts'}
         >
           {canManage && (
             <button type="button" onClick={onRename} className={ghost}>

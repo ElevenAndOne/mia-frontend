@@ -12,6 +12,7 @@ import { BrandFactsSection } from './brand-facts-section'
 import { type FontStatus, type OwnFont } from './brand-fonts'
 import { BrandFontsRow } from './brand-fonts-row'
 import { BrandGuideModal } from './brand-guide-modal'
+import { foundLogoNote, foundLogoWhere, type KitLogo } from '../utils/logo-note'
 import { WebsiteReadCard } from './website-read-card'
 
 const BrandKitTab = lazy(() => import('./brand-kit-tab').then((m) => ({ default: m.BrandKitTab })))
@@ -39,7 +40,7 @@ interface Guide {
 interface Kit {
   font_family: string | null
   palette: Colour[]
-  logo: { cdn_url: string } | null
+  logo: (KitLogo & { cdn_url: string }) | null
   guide: Guide | null
   own_fonts?: OwnFont[]
   font_status?: FontStatus[]
@@ -133,24 +134,30 @@ export const BasicBrandTab = ({
   const { showToast } = useToast()
   const [kit, setKit] = useState<Kit | null>(() => kitCache.get(tenantId) ?? null)
   const [loading, setLoading] = useState(() => !kitCache.has(tenantId))
+  // A failed load (a 500, no connection) is not an empty kit: it said "No logo" and "No brand colours yet" (audit
+  // 7 Dec 2026, section 3). Only shown when there's nothing to show; a failed refresh keeps what's on screen.
+  const [loadFailed, setLoadFailed] = useState(false)
   const [editing, setEditing] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
   const [dropped, setDropped] = useState<File | null>(null)
   const [dragging, setDragging] = useState(false)
 
   const load = async () => {
+    let got: Kit | null = null
     try {
       const res = await apiFetch(`/api/tenants/${tenantId}/brand-kit`, {
         headers: { 'X-Session-ID': sessionId },
       })
-      if (res.ok) {
-        const got = (await res.json()) as Kit
-        kitCache.set(tenantId, got)
-        setKit(got)
-      }
-    } finally {
-      setLoading(false)
+      if (res.ok) got = (await res.json()) as Kit
+    } catch {
+      got = null // no connection: said below, never an unhandled rejection
     }
+    if (got) {
+      kitCache.set(tenantId, got)
+      setKit(got)
+    }
+    setLoadFailed(!got)
+    setLoading(false)
   }
 
   // Again when the logo changes on the Workspace tab: it's the same one logo.
@@ -185,6 +192,7 @@ export const BasicBrandTab = ({
 
   const palette = (kit?.palette ?? []).filter((c) => /^#[0-9a-fA-F]{6}$/.test(c.hex))
   const logo = kit?.logo?.cdn_url ?? workspaceLogoUrl
+  const foundWhere = kit?.logo?.cdn_url ? foundLogoWhere(kit.logo) : null
 
   return (
     <div
@@ -204,6 +212,20 @@ export const BasicBrandTab = ({
           {loading ? (
             <div className="flex justify-center py-10">
               <Spinner size="md" variant="dark" />
+            </div>
+          ) : loadFailed && !kit ? (
+            <div className="p-4 sm:p-5 flex items-center justify-between gap-3 flex-wrap" role="alert">
+              <p className="paragraph-sm text-secondary">Couldn't load your brand. Check your connection.</p>
+              <button
+                type="button"
+                className={ghost}
+                onClick={() => {
+                  setLoading(true)
+                  void load()
+                }}
+              >
+                Try again
+              </button>
             </div>
           ) : (
             <div className="p-4 sm:p-5 flex flex-col gap-4">
@@ -225,6 +247,7 @@ export const BasicBrandTab = ({
                     {guide?.strapline && (
                       <p className="paragraph-xs text-quaternary truncate">{guide.strapline}</p>
                     )}
+                    {foundWhere && <p className="paragraph-xs text-tertiary">{foundLogoNote(foundWhere)}</p>}
                   </div>
                 </div>
                 {guide?.applied && (

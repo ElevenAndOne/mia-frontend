@@ -117,6 +117,10 @@ export const BasicOnboarding = ({ onComplete, onConnectPlatform }: Props) => {
   const [website, setWebsite] = useState(() => resumed.current?.website ?? '')
   const [whatsapp, setWhatsapp] = useState('')
   const [loading, setLoading] = useState(true)
+  // The first readiness read failed (a blip, a 500): not the same as "no Page". It showed *Connect your Page* and sent
+  // an owner whose Page was already linked back through Facebook (audit 7 Dec 2026, section 3).
+  const [loadFailed, setLoadFailed] = useState(false)
+  const hadReadiness = useRef(false)
   const [starting, setStarting] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [linkFailed, setLinkFailed] = useState(false)
@@ -174,10 +178,28 @@ export const BasicOnboarding = ({ onComplete, onConnectPlatform }: Props) => {
 
   const refresh = useCallback(async () => {
     if (!sessionId) return
-    const r = await fetchReadiness(sessionId)
-    setReadiness(r)
+    let r = await fetchReadiness(sessionId)
+    // Before anything has been read, a failure is tried twice more; the 5-second poll while reading just waits for
+    // its next turn. A failed read never replaces what was already known.
+    for (let attempt = 1; !r && !hadReadiness.current && attempt < 3; attempt++) {
+      await new Promise((res) => setTimeout(res, 800 * attempt))
+      r = await fetchReadiness(sessionId)
+    }
+    if (r) {
+      hadReadiness.current = true
+      setReadiness(r)
+      setLoadFailed(false)
+    } else if (!hadReadiness.current) {
+      setLoadFailed(true)
+    }
     setLoading(false)
   }, [sessionId])
+
+  const tryAgain = () => {
+    setLoadFailed(false)
+    setLoading(true)
+    void refresh()
+  }
 
   useEffect(() => {
     void refresh()
@@ -349,6 +371,9 @@ export const BasicOnboarding = ({ onComplete, onConnectPlatform }: Props) => {
     if (step === 'done' && !loading) void finish()
   }, [step, loading, finish])
 
+  // Nothing read yet and the read failed: no step is shown, only the retry (below).
+  const ready = !loading && !loadFailed
+
   const page = readiness?.page
   const instagram = readiness?.instagram
   const choices: FoundPage[] = !page ? readiness?.pages ?? [] : []
@@ -364,8 +389,15 @@ export const BasicOnboarding = ({ onComplete, onConnectPlatform }: Props) => {
           <h1 className="heading-sm text-primary">
             {/* Only say we found them when we did. The heading used to claim a find over a
                 screen asking them to connect, which reads as the app being broken. */}
+            {/* Nothing known yet (still loading, or the load failed): no claim either way. */}
             {step === 'pages' &&
-              (page ? 'We found your pages' : choices.length ? 'Which Page is this for?' : 'Connect your Page')}
+              (!ready
+                ? 'Your pages'
+                : page
+                  ? 'We found your pages'
+                  : choices.length
+                    ? 'Which Page is this for?'
+                    : 'Connect your Page')}
             {step === 'details' && 'Two quick things'}
             {step === 'reading' && 'Reading your pages…'}
             {step === 'hi' && 'Say hi to Mia'}
@@ -380,8 +412,19 @@ export const BasicOnboarding = ({ onComplete, onConnectPlatform }: Props) => {
           </div>
         )}
 
+        {!loading && loadFailed && (
+          <div className={CARD}>
+            <p className="paragraph-sm text-primary" role="alert">
+              Couldn't reach Mia to check your pages. Check your connection and try again.
+            </p>
+            <button type="button" className={PRIMARY} onClick={tryAgain}>
+              Try again
+            </button>
+          </div>
+        )}
+
         {/* ---- pages: pre-selected, one tap confirms -------------------- */}
-        {!loading && step === 'pages' && (
+        {ready && step === 'pages' && (
           <div className={CARD}>
             {page ? (
               <>
@@ -527,7 +570,7 @@ export const BasicOnboarding = ({ onComplete, onConnectPlatform }: Props) => {
         )}
 
         {/* ---- the two questions --------------------------------------- */}
-        {!loading && step === 'details' && (
+        {ready && step === 'details' && (
           <div className="flex flex-col gap-4">
             <div className={CARD}>
               <label htmlFor="ob-website" className="paragraph-sm font-semibold text-primary">
@@ -688,7 +731,7 @@ export const BasicOnboarding = ({ onComplete, onConnectPlatform }: Props) => {
         )}
 
         {/* ---- reading: real progress, never a spinner ----------------- */}
-        {!loading && step === 'reading' && (
+        {ready && step === 'reading' && (
           <div className={CARD} role="status">
             {(readiness?.steps ?? [])
               // No website given: there is nothing to read, so no row waits for it, and the
@@ -759,7 +802,7 @@ export const BasicOnboarding = ({ onComplete, onConnectPlatform }: Props) => {
             The welcome is held for new sign-ups, so this button is how the chat begins: it
             opens WhatsApp with "Hi Mia!" typed for them. On a computer, wa.me opens WhatsApp
             Web, which many people don't have, so the QR code sits beside it. */}
-        {!loading && step === 'hi' && sayHiUrl && (
+        {ready && step === 'hi' && sayHiUrl && (
           <div className={CARD}>
             <p className="paragraph-sm text-secondary">
               I've read your Page. Say hi on WhatsApp and I'll make your first three posts there.
@@ -802,7 +845,7 @@ export const BasicOnboarding = ({ onComplete, onConnectPlatform }: Props) => {
         )}
 
         {/* ---- done: a handover, not a screen (Josh, 29 Sep 2026) ---------- */}
-        {!loading && step === 'done' && (
+        {ready && step === 'done' && (
           <div className="flex flex-col items-center justify-center gap-4 py-10" role="status">
             <Spinner size="lg" />
             <p className="paragraph-sm text-secondary">{finishing ? 'Taking you in…' : 'All done…'}</p>
