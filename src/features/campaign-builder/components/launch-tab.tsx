@@ -118,6 +118,7 @@ export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob;
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const [moveTo, setMoveTo] = useState('')
   const [link, setLink] = useState(j.final_url ?? '')
   const [creative, setCreative] = useState('')
   const [when, setWhen] = useState(() => (j.launch_date ? `${j.launch_date}T09:00` : ''))
@@ -324,6 +325,21 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
       setChecks(null)
       setAutoChecked(false)
       window.dispatchEvent(new CustomEvent(STRUCTURE_CHANGED, { detail: { key: `${campaignId}:${j.action_id}`, from: j.asset_id } }))
+    })
+  // The other answer: the job belongs on another channel. Mia asks the job's lead in Flex to move it (a change
+  // request); nothing moves until they accept, and the card then says it is waiting on them (14 Dec).
+  const askChannelChange = () =>
+    run('move', () => api.launchAction(sessionId!, tenantId, campaignId, 'ask-channel-change', { asset_id: j.asset_id, channel: moveTo }), (r) => {
+      const out = r as { status?: string; to_label?: string; flex_said?: string | null } | undefined
+      setNote(
+        out?.status === 'refused'
+          ? `Flex didn't take the request${out.flex_said ? `: ${out.flex_said}` : ''}. Change the Channel in Flex itself.`
+          : out?.status === 'accepted'
+            ? `Flex already has it on ${out.to_label}.`
+            : out?.status === 'open'
+              ? `Asked: the studio lead now has a request in Flex to move it to ${out.to_label}. Nothing has moved yet.`
+              : `Saved. Mia sends the request to Flex on her next read${out?.flex_said ? ` (${out.flex_said})` : ''}.`,
+      )
     })
   const notOnPage = () => run('unsure', () => api.launchAction(sessionId!, tenantId, campaignId, 'not-on-page', { asset_id: j.asset_id }))
   const unsure = j.launch?.unsure ?? []
@@ -627,9 +643,32 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
           {j.channel_clash && j.state !== 'launched' ? (
             <div className="flex flex-col items-start gap-2">
               <NeedsYou>{j.channel_clash}</NeedsYou>
-              <Button size="sm" loading={busy === 'confirm'} disabled={busy !== null} onClick={() => void confirmChannel()}>
-                {/organic/.test(j.channel) ? "It's a post, as Flex says" : "It's a paid ad, as Flex says"}
-              </Button>
+              {j.channel_move?.asked ? null : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" loading={busy === 'confirm'} disabled={busy !== null} onClick={() => void confirmChannel()}>
+                    {/organic/.test(j.channel) ? "It's a post, as Flex says" : "It's a paid ad, as Flex says"}
+                  </Button>
+                  {j.channel_move?.options.length ? (
+                    <label className="flex flex-wrap items-center gap-2 paragraph-xs text-secondary">
+                      or it belongs on
+                      <select
+                        value={moveTo}
+                        disabled={busy !== null}
+                        onChange={(e) => setMoveTo(e.target.value)}
+                        className="rounded-lg border border-secondary bg-primary px-2 py-1 paragraph-xs text-primary"
+                      >
+                        <option value="">choose a channel</option>
+                        {j.channel_move.options.map((o) => (
+                          <option key={o.key} value={o.key}>{o.label}</option>
+                        ))}
+                      </select>
+                      <Button size="sm" variant="ghost" loading={busy === 'move'} disabled={busy !== null || !moveTo} onClick={() => void askChannelChange()}>
+                        Ask the studio to move it
+                      </Button>
+                    </label>
+                  ) : null}
+                </div>
+              )}
             </div>
           ) : null}
           {j.push_refused && j.state !== 'launched' ? <NeedsYou>{j.push_refused}</NeedsYou> : null}

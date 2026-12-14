@@ -691,6 +691,9 @@ export interface LaunchJob {
   linked?: { also_for: string[]; unknown: number; outside: number; note: string } | null
   /** Flex's Format says one thing and its Channel another: Mia goes by the Channel, with the fix (11 Dec). */
   channel_clash?: string
+  /** The other answer to that question: the channels Mia can ask the studio lead to move the job to (ones Flex names
+   *  and the job's phase has), and whether an ask is already waiting on the lead (14 Dec). */
+  channel_move?: { asked: boolean; options: { key: string; label: string }[] }
   /** Meta said no to this job on its last push, with Meta's reason, until a push lands it (11 Dec). */
   push_refused?: string
   // its Flex task also has Meta ad files: Mia offers to make that ad (10 Dec)

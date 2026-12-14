@@ -541,7 +541,7 @@ export async function launchAction(
   tenantId: string,
   campaignId: string,
   // use-delivery: "Use them anyway", a job's _Delivery files taken in before Flex signs it off (C2)
-  what: 'take-in' | 'mark' | 'schedule' | 'not-on-page' | 'use-delivery' | 'confirm-channel',
+  what: 'take-in' | 'mark' | 'schedule' | 'not-on-page' | 'use-delivery' | 'confirm-channel' | 'ask-channel-change',
   body: Record<string, unknown>,
 ): Promise<unknown> {
   return check(
