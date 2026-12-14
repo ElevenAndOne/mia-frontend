@@ -456,6 +456,7 @@ export interface MetaPushPreview {
     name: string
     lifetime_budget: number | null
     budget_from: string | null
+    end_from?: string | null // "7 days, the person's number for this channel" when Flex gave no end date
     flight_start: string | null
     flight_end: string | null
     reuse_campaign_id: string | null

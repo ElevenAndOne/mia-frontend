@@ -685,6 +685,8 @@ export interface LaunchJob {
   linked?: { also_for: string[]; unknown: number; outside: number; note: string } | null
   /** Flex's Format says one thing and its Channel another: Mia goes by the Channel, with the fix (11 Dec). */
   channel_clash?: string
+  /** Meta said no to this job on its last push, with Meta's reason, until a push lands it (11 Dec). */
+  push_refused?: string
   // its Flex task also has Meta ad files: Mia offers to make that ad (10 Dec)
   ad_offer?: AdOffer | null
   /** Straight to it in Meta's Ads Manager, once pushed. */

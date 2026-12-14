@@ -201,7 +201,20 @@ export const MetaPushPreflight = ({ actionId, onClose }: Props) => {
         {loading && <p className="paragraph-sm text-tertiary py-6 text-center">Building preview…</p>}
 
         {result ? (
-          result.success ? (
+          result.success && !(result.ads_created ?? 0) ? (
+            // the campaign was made but Meta took none of the ads: never a green "Created 0" (sweep 11 Dec)
+            <div className="bg-utility-warning-100 border border-utility-warning-300 rounded-lg p-4 mb-4">
+              <p className="subheading-md text-utility-warning-700">None of the ads were made.</p>
+              {[...jobRefusals(result), ...(result.per_job ? [] : (result.ads ?? []).filter(a => !a.success).map(a => a.message || a.error || ''))].filter(Boolean).map((w, i) => (
+                <p key={i} className="paragraph-xs text-utility-warning-700 mt-1">{w}</p>
+              ))}
+              <p className="paragraph-xs text-utility-warning-700 mt-1">
+                {[...(result.ads ?? []), ...(result.jobs ?? []).flatMap(x => x.ads ?? [])].some(a => a.error === 'timed_out' || a.error === 'cut_off')
+                  ? "Meta didn't answer in time for some ads, so it may have made them: look in Ads Manager before pushing again."
+                  : 'Nothing is spending; anything Meta made is paused. Fix the ads, then push again.'}
+              </p>
+            </div>
+          ) : result.success ? (
             <div className="bg-utility-success-100 border border-utility-success-300 rounded-lg p-4 mb-4">
               <p className="subheading-md text-utility-success-700">
                 Created {result.ads_created ?? 0} paused ad{(result.ads_created ?? 0) === 1 ? '' : 's'}.
@@ -301,7 +314,7 @@ export const MetaPushPreflight = ({ actionId, onClose }: Props) => {
                   <ul className="mt-1 space-y-0.5">
                     {preview.jobs.map((j) => (
                       <li key={j.asset_id} className="paragraph-xs text-secondary">
-                        <span className="text-primary">{j.name}</span>: {j.flight_start ?? 'now'} → {j.flight_end ?? '?'},{' '}
+                        <span className="text-primary">{j.name}</span>: {j.flight_start ?? 'now'} → {j.flight_end ?? '?'}{j.end_from ? ` (${j.end_from})` : ''},{' '}
                         {j.lifetime_budget ? `${moneySign(preview.currency)}${j.lifetime_budget.toLocaleString()}` : 'no budget yet'}
                         {j.budget_from ? ` (${j.budget_from})` : ''}
                       </li>

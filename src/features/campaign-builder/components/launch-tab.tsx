@@ -5,6 +5,7 @@ import { useSession } from '../../../contexts/session-context'
 import {
   fetchGooglePushPreview,
   fetchMetaPushPreview,
+  patchPushConfig,
   pushChannelActionToGoogle,
   pushChannelActionToMeta,
 } from '../../campaigns/services/campaign-api'
@@ -27,6 +28,7 @@ import { cancelPost } from '../../posts/services/posts-api'
 // One push check per channel, shared by every job card on it: the check is per channel, and "Launch them" on N jobs
 // fired N of the same check (review 26 Nov, E10). Kept 30 s; Check again, a take-in or a push reads afresh.
 type Preview = Awaited<ReturnType<typeof fetchMetaPushPreview>> | Awaited<ReturnType<typeof fetchGooglePushPreview>>
+const STRUCTURE_CHANGED = 'mia-push-structure-changed' // a channel's per-job / per-channel choice was saved
 const PREVIEWS = new Map<string, { at: number; p: Promise<Preview> }>()
 const PREVIEW_FOR_MS = 30_000
 // Mia's suggested post times, one read per campaign for every post card (the backend reads Meta at most hourly)
@@ -166,6 +168,37 @@ export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob;
   const [checkError, setCheckError] = useState<string | null>(null)
   const [cta, setCta] = useState<string | null>(null) // the button the push gives the ad, read from the check
   const [autoChecked, setAutoChecked] = useState(false)
+  // one Meta campaign per job, or one for the channel: Mia's pick from the client's own campaigns, changed here (11 Dec)
+  const [structure, setStructure] = useState<'per_job' | 'per_channel' | null>(null)
+  const chooseStructure = async (v: 'per_job' | 'per_channel') => {
+    setBusy('check')
+    try {
+      await patchPushConfig(sessionId!, tenantId, campaignId, j.action_id, v === 'per_job' ? { structure: v, structure_linked: false } : { structure: v })
+      setStructure(v) // saved: shown even if the check after it fails
+      await check(true)
+      // the choice is the whole channel's: its other job cards read the new check too (review 11 Dec)
+      window.dispatchEvent(new CustomEvent(STRUCTURE_CHANGED, { detail: { key: `${campaignId}:${j.action_id}`, from: j.asset_id } }))
+    } catch (e) {
+      setCheckError(e instanceof Error ? e.message : 'something went wrong')
+      setBusy(null)
+    }
+  }
+  // a job with no end date in Flex: the person says how many days each runs, kept on the channel (14 Dec)
+  const [runDays, setRunDays] = useState('')
+  const daysOk = Number.isInteger(Number(runDays)) && Number(runDays) >= 2 && Number(runDays) <= 366
+  const saveRunDays = async () => {
+    const n = Number(runDays)
+    if (!daysOk) return
+    setBusy('check')
+    try {
+      await patchPushConfig(sessionId!, tenantId, campaignId, j.action_id, { run_days: n })
+      await check(true)
+      window.dispatchEvent(new CustomEvent(STRUCTURE_CHANGED, { detail: { key: `${campaignId}:${j.action_id}`, from: j.asset_id } }))
+    } catch (e) {
+      setCheckError(e instanceof Error ? e.message : 'something went wrong')
+      setBusy(null)
+    }
+  }
   const check = async (fresh = false) => {
     setBusy('check')
     setCheckError(null)
@@ -185,6 +218,10 @@ export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob;
       setChecks(p.errors)
       setAdvice(p.warnings ?? [])
       setPushCcy(p.currency ?? null)
+      setStructure('structure' in p && p.structure ? p.structure : null)
+      // the number saved for the channel, so it can be seen and changed (review 14 Dec)
+      const kept = 'meta_push_config' in p ? Number((p.meta_push_config as Record<string, unknown> | null)?.run_days) : NaN
+      if (Number.isInteger(kept) && kept >= 2) setRunDays(String(kept))
       if ('default_cta' in p && typeof p.default_cta === 'string') setCta(p.default_cta)
     } catch (e) {
       setCheckError(e instanceof Error ? e.message : 'something went wrong')
@@ -194,6 +231,15 @@ export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob;
   }
   const canPush = j.state === 'taken_in' && (j.route === 'meta' || j.route === 'google')
   useEffect(() => {
+    const onChange = (e: Event) => {
+      const d = (e as CustomEvent<{ key: string; from: string }>).detail
+      if (d?.key === `${campaignId}:${j.action_id}` && d.from !== j.asset_id && canPush) void check()
+    }
+    window.addEventListener(STRUCTURE_CHANGED, onChange)
+    return () => window.removeEventListener(STRUCTURE_CHANGED, onChange)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaignId, j.action_id, j.asset_id, canPush])
+  useEffect(() => {
     if (!canPush || autoChecked || !sessionId) return
     setAutoChecked(true)
     void check()
@@ -202,7 +248,8 @@ export function JobCard({ j, campaignId, onDone, bare = false }: { j: LaunchJob;
   const push = () => {
     const where = j.route === 'meta' ? 'Meta' : 'Google Ads'
     // how they go: one Meta campaign per job, or one for the channel (11 Dec), as Mia's check says
-    const how = (checks ?? []).find((c) => c.code === 'structure')?.message
+    // a note, so it comes with the check's advice, not its blockers (14 Dec: it was looked for among the blockers)
+    const how = advice.find((w) => /^One Meta campaign (per job|for this channel)/.test(w))
     if (!window.confirm(`Push every ready ad on this ${channelLabel(j.channel)} channel to ${where} as PAUSED? Nothing runs until someone switches it on in ${where}.${how ? `\n\n${how}` : ''}${perJob && currencyClash && Number(typedBudget) > 0 ? `\n\nEach job gets the ${typedBudget} you typed as its own lifetime budget.` : ''}`)) return
     void run('push', async () => {
       // The workflow finishing is not the push working: Meta/Google can refuse a step and the result
@@ -269,12 +316,25 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
   const mark = () => run('mark', () => api.launchAction(sessionId!, tenantId, campaignId, 'mark', { asset_id: j.asset_id, link: manualLink || null }))
   const markLive = () =>
     run('mark', () => api.launchAction(sessionId!, tenantId, campaignId, 'mark', { asset_id: j.asset_id, link: manualLink || null, when: markDay }))
+  // Mia's question when the job's name, Format or linked folder disagrees with its Channel in Flex: "it is what Flex
+  // says" is answered here and kept on the job (14 Dec). The other answer is a change of Channel in Flex.
+  const confirmChannel = () =>
+    run('confirm', () => api.launchAction(sessionId!, tenantId, campaignId, 'confirm-channel', { asset_id: j.asset_id }), () => {
+      // answered: the push check that held it reads again, here and on the channel's other cards (review 14 Dec)
+      setChecks(null)
+      setAutoChecked(false)
+      window.dispatchEvent(new CustomEvent(STRUCTURE_CHANGED, { detail: { key: `${campaignId}:${j.action_id}`, from: j.asset_id } }))
+    })
   const notOnPage = () => run('unsure', () => api.launchAction(sessionId!, tenantId, campaignId, 'not-on-page', { asset_id: j.asset_id }))
   const unsure = j.launch?.unsure ?? []
   // The plan's budget is in another currency than the ad account's: the PM types it in the account's (review 16 Nov:
   // the block said "type it on this push" and there was nowhere to type it)
   const currencyClash = (checks ?? []).some((c) => c.code === 'budget_currency_mismatch')
-  const perJob = j.route === 'meta' && (checks ?? []).some((c) => c.code === 'structure' && /^One Meta campaign per job/.test(c.message))
+  // asked while Mia waits for it, and still there afterwards so the number can be changed
+  const askDays = j.route === 'meta' && (
+    (checks ?? []).some((c) => c.code === 'no_run_days') || advice.some((w) => w.includes("the person's number for this channel"))
+  )
+  const perJob = j.route === 'meta' && structure === 'per_job' // from the check itself (the note is not a blocker)
   const blocking = (checks ?? []).filter(
     (c) => c.severity === 'block' && !(c.code === 'budget_currency_mismatch' && Number(typedBudget) > 0),
   )
@@ -471,10 +531,39 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
                   />
                 </label>
               ) : null}
+              {askDays && isAdmin ? (
+                <label className="flex flex-wrap items-center gap-2 paragraph-xs text-secondary">
+                  Days each job with no end date runs
+                  <input
+                    type="number"
+                    min={2}
+                    max={366}
+                    step={1}
+                    value={runDays}
+                    onChange={(e) => setRunDays(e.target.value)}
+                    className="w-20 rounded-lg border border-secondary bg-primary px-2 py-1 paragraph-xs text-primary"
+                  />
+                  <Button size="sm" disabled={busy !== null || !daysOk} onClick={() => void saveRunDays()}>Save</Button>
+                </label>
+              ) : null}
+              {j.route === 'meta' && structure && isAdmin ? (
+                <label className="flex flex-wrap items-center gap-2 paragraph-xs text-secondary">
+                  In Meta these go as
+                  <select
+                    value={structure}
+                    disabled={busy !== null}
+                    onChange={(e) => void chooseStructure(e.target.value as 'per_job' | 'per_channel')}
+                    className="rounded-lg border border-secondary bg-primary px-2 py-1 paragraph-xs text-primary"
+                  >
+                    <option value="per_job">a campaign for each job</option>
+                    <option value="per_channel">one campaign for the channel</option>
+                  </select>
+                </label>
+              ) : null}
               {checks ? (
                 blocking.length ? (
                   <ul className="paragraph-xs text-utility-warning-700 flex flex-col gap-0.5">
-                    {blocking.map((c) =>
+                    {blocking.map((c, i) =>
                       c.code === 'ad_countries_unset' ? (
                         <li key={c.code}>
                           <CountriesQuestion
@@ -485,7 +574,7 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
                           />
                         </li>
                       ) : (
-                        <li key={c.code}>⚠ {c.message}</li>
+                        <li key={`${c.code}-${i}`}>⚠ {c.message}</li>
                       ),
                     )}
                   </ul>
@@ -535,7 +624,15 @@ Have you looked in Ads Manager and deleted any copy? OK pushes again.`)) return
           ) : null}
 
           {j.linked?.note ? <p className="paragraph-xs text-secondary">{j.linked.note}</p> : null}
-          {j.channel_clash && j.state !== 'launched' ? <NeedsYou>{j.channel_clash}</NeedsYou> : null}
+          {j.channel_clash && j.state !== 'launched' ? (
+            <div className="flex flex-col items-start gap-2">
+              <NeedsYou>{j.channel_clash}</NeedsYou>
+              <Button size="sm" loading={busy === 'confirm'} disabled={busy !== null} onClick={() => void confirmChannel()}>
+                {/organic/.test(j.channel) ? "It's a post, as Flex says" : "It's a paid ad, as Flex says"}
+              </Button>
+            </div>
+          ) : null}
+          {j.push_refused && j.state !== 'launched' ? <NeedsYou>{j.push_refused}</NeedsYou> : null}
           {j.made_from ? <p className="paragraph-xs text-secondary">Made from {j.made_from}&apos;s files in Flex (no new studio work).</p> : null}
           {j.ad_offer ? (
             <AdFromPost j={j} campaignId={campaignId} busy={busy} run={run} />
