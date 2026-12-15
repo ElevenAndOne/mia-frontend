@@ -7,6 +7,7 @@ import { clearTrackerCache, fetchPhaseActuals, fetchUnlinkedAds, type KPIActual 
 import { KpiDatesEditor, KpiDatesLine } from '../../campaign/components/kpi-dates'
 import { LinkedContentPanel } from '../../campaigns/components/builder/linked-content-panel'
 import * as api from '../api'
+import { LeadSourceLine } from './lead-source-line'
 import type { ResultsKpi } from '../types'
 import { Card, Chip, day, money, num } from './parts'
 import { askMia } from './your-turn'
@@ -270,7 +271,7 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
                             wrong when the source was connected and only the ads weren't linked) */}
                         {a?.link_gap ? (
                           <span className="paragraph-xs text-utility-warning-700">nothing linked yet</span>
-                        ) : a?.state === 'none' ? (
+                        ) : k.kpi_key === 'leads' ? null /* the lead line below says what it counts, or asks */ : a?.state === 'none' ? (
                           <span className="paragraph-xs text-tertiary">{a.blank_reason ?? 'no data for these dates yet'}</span>
                         ) : null}
                         {a?.as_of ? <span className="paragraph-xs text-tertiary">as of {day(a.as_of)}</span> : null}
@@ -290,6 +291,16 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
                         ) : null}
                       </div>
                       {a ? <KpiDatesLine actual={a} /> : null}
+                      {k.kpi_key === 'leads' ? (
+                        <LeadSourceLine
+                          campaignId={campaignId}
+                          blankReason={a?.state === 'none' && !a.link_gap ? a.blank_reason : null}
+                          onSaved={() => {
+                            clearTrackerCache()
+                            void qc.invalidateQueries({ queryKey: ['campaign-results-actuals', tenantId, campaignId] })
+                          }}
+                        />
+                      ) : null}
                     </li>
                   )
                 })}

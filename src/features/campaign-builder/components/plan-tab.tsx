@@ -13,6 +13,7 @@ import { Button } from '../../../components/button'
 import type { BudgetChannel, BuildState, CreativeBrief, KpiGroup, KpiTarget, Plan, PlanAsset, PlanOp, PlanReview } from '../types'
 import { Field } from './field'
 import { WhereTheyStand } from './brief-tab'
+import { LeadSourceLine } from './lead-source-line'
 import { Card, Chip, NeedsYou, RunFailed, RunProgress, channelLabel, day, money, moneySign, num } from './parts'
 
 // Plan tab (plan §8.2): the concept, one column per phase (budget, why, KPI targets with their
@@ -230,7 +231,7 @@ export function PlanTab({ state, kpiGroups, kpiError = null, busy, onEdit, onMak
                 {targets
                   .filter((t) => t.phase === p.phase)
                   .map((t) => (
-                    <Target key={t.key} t={t} disabled={locked} onEdit={onEdit} needsSource={needsSource.has(t.kpi_key)} currency={currency} />
+                    <Target key={t.key} t={t} disabled={locked} onEdit={onEdit} needsSource={needsSource.has(t.kpi_key)} currency={currency} campaignId={state.campaign.campaign_id} />
                   ))}
                 {locked ? null : picking === p.phase ? (
                   <KpiPicker
@@ -1705,12 +1706,14 @@ function Target({
   onEdit,
   needsSource = false,
   currency,
+  campaignId,
 }: {
   t: KpiTarget
   disabled: boolean
   onEdit: Props['onEdit']
   needsSource?: boolean
   currency?: string | null // the target shown with its R or % (review 26 Nov, E14)
+  campaignId?: string // for the Leads line: what counts as a lead (lead-source-line.tsx)
 }) {
   const missing = t.value == null && !t.no_target
   const basis =
@@ -1785,9 +1788,10 @@ function Target({
           <summary className="cursor-pointer">Why</summary>
           {t.reason ? <p className="mt-0.5">{t.reason}</p> : null}
           {t.account_reference ? <p>For reference: {t.account_reference}</p> : null}
-          {needsSource ? <p>Tracked once its source (a HubSpot or Brevo list) is set, after approval.</p> : null}
+          {needsSource && t.kpi_key !== 'leads' ? <p>Tracked once its source (a HubSpot or Brevo list) is set, after approval.</p> : null}
         </details>
       ) : null}
+      {t.kpi_key === 'leads' && campaignId ? <LeadSourceLine campaignId={campaignId} disabled={disabled} /> : null}
     </div>
   )
 }

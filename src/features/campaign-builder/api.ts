@@ -639,3 +639,33 @@ export async function confirmBrief(sessionId: string, tenantId: string, campaign
     }),
   )
 }
+
+/** What counts as a lead (backend services/lead_source.py, docs2/LEAD_COUNTING_PLAN_2026-12-15.md). */
+export interface LeadOption {
+  event_name: string
+  label: string
+  count_90d: number
+  marked_by: string[]
+}
+export interface LeadSourceState {
+  has_leads_kpi: boolean
+  current: { scope: 'client' | 'campaign'; event_name: string | null; label: string; set_by?: string | null; why?: string | null; fixed?: boolean } | null
+  options: LeadOption[]
+  question: string | null
+  just_set?: boolean // Mia set the client's lead just now
+}
+const leadUrl = (tenantId: string, campaignId: string) => `/api/tenants/${tenantId}/campaigns/${campaignId}/lead-source`
+
+export async function fetchLeadSource(sessionId: string, tenantId: string, campaignId: string, choices = false): Promise<LeadSourceState> {
+  return check(await apiFetch(`${leadUrl(tenantId, campaignId)}${choices ? '?choices=1' : ''}`, { headers: { 'X-Session-ID': sessionId } }))
+}
+
+export async function saveLeadSource(
+  sessionId: string, tenantId: string, campaignId: string, eventName: string | null, onlyThisCampaign: boolean,
+): Promise<LeadSourceState> {
+  return check(await apiFetch(leadUrl(tenantId, campaignId), {
+    method: 'PUT',
+    headers: json(sessionId),
+    body: JSON.stringify({ event_name: eventName, only_this_campaign: onlyThisCampaign }),
+  }))
+}
