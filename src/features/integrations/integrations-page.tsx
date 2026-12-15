@@ -2403,6 +2403,10 @@ const IntegrationsPage = ({
           currentAccountName={activeWorkspace?.name ?? selectedAccount?.name}
           ga4Properties={ga4Properties}
           linkedProperties={linkedGA4Properties}
+          onUseOtherLogin={() => {
+            setShowGA4PropertySelector(false)
+            void handleConnect('ga4', { reconnect: true })
+          }}
         />
 
         {/* LinkedIn Account Selector Modal */}

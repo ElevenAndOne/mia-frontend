@@ -24,6 +24,10 @@ interface GA4PropertySelectorProps {
   currentAccountName?: string
   ga4Properties?: GA4Property[] // Optional: pass pre-fetched properties
   linkedProperties?: LinkedGA4Property[] // Already linked properties
+  // Starts a fresh Google sign-in for Analytics (the card's Reconnect). Offered when the
+  // saved login can't list any property, which was otherwise a dead end: Connect reopens
+  // this picker with the same login (CreativeSeat, 15 Dec 2026).
+  onUseOtherLogin?: () => void
 }
 
 const GA4PropertySelector = ({
@@ -33,6 +37,7 @@ const GA4PropertySelector = ({
   currentAccountName,
   ga4Properties,
   linkedProperties,
+  onUseOtherLogin,
 }: GA4PropertySelectorProps) => {
   const { sessionId, selectedAccount, activeWorkspace } = useSession()
   const [properties, setProperties] = useState<GA4Property[]>([])
@@ -41,6 +46,7 @@ const GA4PropertySelector = ({
   const [isLoading, setIsLoading] = useState(true)
   const [isLinking, setIsLinking] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [needsOtherLogin, setNeedsOtherLogin] = useState(false)
   const [success, setSuccess] = useState(false)
 
   // Use pre-fetched properties if available, otherwise fetch
@@ -48,6 +54,7 @@ const GA4PropertySelector = ({
     if (isOpen) {
       setSuccess(false)
       setError(null)
+      setNeedsOtherLogin(false)
       setSelectedPropertyIds([])
       setPrimaryPropertyId(null)
       if (ga4Properties && ga4Properties.length > 0) {
@@ -117,9 +124,12 @@ const GA4PropertySelector = ({
         return
       }
       setProperties([])
+      // Any empty answer can be fixed with another login (none saved, expired, or one with
+      // no Analytics access), so the way out is always offered.
+      setNeedsOtherLogin(true)
       setError(
         directData?.ga4_error ||
-          'This Google login has no GA4 properties. Ask the client to add this Google account to their GA4 property, then try again.'
+          "The Google login saved here can't see any GA4 properties. Connect a Google login that has access to this client's GA4, or ask the client to add this one to their GA4 property."
       )
     } catch (err) {
       logger.error('Error fetching GA4 properties:', err)
@@ -306,6 +316,15 @@ const GA4PropertySelector = ({
               </svg>
               <div className="flex-1">
                 <p className="paragraph-sm text-error">{error}</p>
+                {needsOtherLogin && onUseOtherLogin && (
+                  <button
+                    type="button"
+                    onClick={onUseOtherLogin}
+                    className="mt-3 rounded-md bg-brand-solid px-3 py-1.5 paragraph-xs font-semibold text-primary-onbrand hover:bg-brand-solid-hover"
+                  >
+                    Connect a different Google login
+                  </button>
+                )}
               </div>
             </div>
           </div>
