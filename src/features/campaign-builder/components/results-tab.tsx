@@ -129,7 +129,7 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
     <div className="flex flex-col gap-4">
       <Card className="flex flex-col gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="subheading-md text-primary">
+          <p className="label-sm text-brand-secondary">
             {!s.live ? 'Not live yet' : s.when === 'not_started' ? 'Live, starts ' + day(s.start_date) : s.when === 'ended' ? 'Ended' : `Day ${s.days_elapsed} of ${s.days_total}`}
           </p>
           <span className="flex flex-wrap items-center gap-2">
@@ -216,7 +216,7 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
           return (
             <section key={p.phase} className="rounded-xl border border-secondary bg-secondary p-3 flex flex-col gap-2">
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="subheading-md text-primary">{p.phase}</h3>
+                <h3 className="label-sm text-brand-secondary">{p.phase}</h3>
                 <span className="paragraph-xs text-tertiary">{p.budget != null ? money(p.budget, s.currency) : ''}</span>
               </div>
               {loading ? <p className="paragraph-xs text-tertiary">Reading the platforms… (up to a minute)</p> : null}
@@ -314,7 +314,7 @@ export function ResultsTab({ campaignId, approved, bpo = false }: { campaignId: 
 
       <Card className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="subheading-md text-primary">Debrief</p>
+          <p className="label-sm text-brand-secondary">Debrief</p>
           {s.can_debrief ? (
             <Button size="sm" variant={s.debrief ? 'secondary' : 'primary'} loading={busy}
               onClick={async () => {
@@ -400,7 +400,7 @@ function ByJob({ campaignId, currency }: { campaignId: string; currency?: string
   return (
     <Card className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="subheading-md text-primary">By job</p>
+        <p className="label-sm text-brand-secondary">By job</p>
         {!open ? (
           <Button size="sm" onClick={() => setOpen(true)}>
             Show each ad and post

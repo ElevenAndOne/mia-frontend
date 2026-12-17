@@ -495,7 +495,7 @@ function BuildPage({ campaignId }: { campaignId: string }) {
                   aria-current={tab === t.key || (t.key === 'studio' && tab === 'launch') ? 'page' : undefined}
                   onClick={() => go(t.key)}
                   className={`px-3 py-2 paragraph-sm border-b-2 -mb-px ${
-                    tab === t.key || (t.key === 'studio' && tab === 'launch') ? 'border-brand text-primary' : 'border-transparent text-tertiary hover:text-primary'
+                    tab === t.key || (t.key === 'studio' && tab === 'launch') ? 'border-brand text-brand-secondary font-semibold' : 'border-transparent text-tertiary hover:text-primary'
                   } disabled:cursor-not-allowed disabled:opacity-50`}
                   title={'soon' in t ? 'Coming in the next build step' : undefined}
                 >

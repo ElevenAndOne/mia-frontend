@@ -446,7 +446,7 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
       {unsent.length ? (
         <Card className="overflow-x-auto !p-0">
           <div className="flex flex-wrap items-center gap-3 px-4 pt-3">
-            <p className="subheading-sm text-primary">Not sent yet ({unsent.length})</p>
+            <p className="label-xs text-brand-secondary">Not sent yet ({unsent.length})</p>
             <button type="button" className="paragraph-xs text-tertiary hover:text-primary" onClick={() => setAll(unsent, true)}>
               Tick all
             </button>
@@ -502,7 +502,7 @@ export function StudioTab({ campaignId, approved, onChanged }: { campaignId: str
 
       {placed.length ? (
         <Card className="overflow-x-auto !p-0">
-          <p className="subheading-sm text-primary px-4 pt-3">With the studio ({placed.length})</p>
+          <p className="label-xs text-brand-secondary px-4 pt-3">With the studio ({placed.length})</p>
           <table className="w-full min-w-[600px] table-fixed paragraph-sm">
             <colgroup>
               <col />
@@ -1088,7 +1088,7 @@ function Ideas({
   return (
     <Card className="flex flex-col gap-3">
       <div id="studio-ideas" className="scroll-mt-24 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="subheading-sm text-primary">Ideas from the studio</p>
+        <p className="label-xs text-brand-secondary">Ideas from the studio</p>
         {aside.length ? (
           <button type="button" className="paragraph-xs text-tertiary underline hover:text-primary" onClick={() => setShowAside((v) => !v)}>
             {showAside ? 'Hide the ones set aside' : `${aside.length} set aside`}
@@ -1168,7 +1168,7 @@ function TeamRoom({ team }: { team: StudioTeam }) {
   const over = new Set(team.fit.over ?? [])
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-      <p className="subheading-sm text-primary">Studio team{team.pod ? ` (${team.pod})` : ''}</p>
+      <p className="label-xs text-brand-secondary">Studio team{team.pod ? ` (${team.pod})` : ''}</p>
       {team.fit.sprints.map((f) => {
         const sp = team.sprints.find((x) => x.label === f.sprint)
         const who = sp?.people.map((p) => `${p.name.split(' ')[0]} ${num(p.free)}`).join(', ')

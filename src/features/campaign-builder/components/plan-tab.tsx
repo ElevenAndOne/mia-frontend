@@ -197,7 +197,7 @@ export function PlanTab({ state, kpiGroups, kpiError = null, busy, onEdit, onMak
             <section key={p.phase} className="min-w-0 rounded-xl border border-secondary bg-secondary p-3 flex flex-col gap-2 [overflow-wrap:break-word]">
               <header className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="subheading-md text-primary">{p.phase}</h3>
+                  <h3 className="label-sm text-brand-secondary">{p.phase}</h3>
                   <BudgetField
                     value={split?.[p.phase] ?? null}
                     currency={currency}

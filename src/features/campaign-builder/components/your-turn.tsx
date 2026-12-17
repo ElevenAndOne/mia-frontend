@@ -83,7 +83,7 @@ export function Fold({
         className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-secondary rounded-xl"
       >
         <span className="min-w-0">
-          <span className="subheading-md text-primary">{title}</span>
+          <span className="label-sm text-brand-secondary">{title}</span>
           {summary ? <span className="paragraph-xs text-tertiary"> · {summary}</span> : null}
         </span>
         <span aria-hidden="true" className="text-tertiary text-lg leading-none">
