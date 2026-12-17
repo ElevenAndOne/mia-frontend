@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Button } from '../../../components/button'
 import type { BuildState } from '../types'
 import { askMia, clearFocus } from './your-turn'
+import { WaitLine } from './wait-line'
+import { DOING_FIX, waitNuggets } from './wait'
 
 // Fix a finding where it is (P6, local test 27 Oct: each self-check finding went back and forth through the chat, and
 // an answer landed in the wrong box). One tap asks Mia to fix it as decided, or the PM says how in a line; Mia's card
@@ -116,7 +118,7 @@ export function FindingFix({
           </Button>
         ) : null}
       </div>
-      {fixing ? <p className="paragraph-xs text-tertiary">Mia is rewriting the whole job to follow it (about a minute)…</p> : null}
+      {fixing ? <WaitLine doing={DOING_FIX} nuggets={waitNuggets(state)} /> : null}
       {fixFailed ? <p className="paragraph-xs text-error [overflow-wrap:anywhere]">{fixFailed}</p> : null}
       {gone ? why : null}
       {sent ? <p className="paragraph-xs text-tertiary">Sent. Mia's fix shows here; if she needs to ask you something, it's in the chat.</p> : null}

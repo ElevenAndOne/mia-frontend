@@ -1,5 +1,5 @@
 import { isWordsNote, targetsToDecide, wordsToFix } from './steps'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from '../../../contexts/session-context'
 import { fetchPlaybooks } from '../api'
@@ -15,6 +15,8 @@ import { Field } from './field'
 import { WhereTheyStand } from './brief-tab'
 import { LeadSourceLine } from './lead-source-line'
 import { Card, Chip, NeedsYou, RunFailed, RunProgress, channelLabel, day, money, moneySign, num } from './parts'
+import { WaitDone, WaitLine } from './wait-line'
+import { DOING_WORDS, doingForRun, waitNuggets } from './wait'
 
 // Plan tab (plan §8.2): the concept, one column per phase (budget, why, KPI targets with their
 // basis), the jobs for the studio with their designer briefs and credits, then Approve.
@@ -82,7 +84,31 @@ export function PlanTab({ state, kpiGroups, kpiError = null, busy, onEdit, onMak
   const plan = state.plan
   const locked = !state.campaign.building
 
-  if (run?.status === 'running') return <RunProgress run={run} what="plan" />
+  // A short check-mark when the plan finishes, before the page shows what needs you (#18).
+  const [finishFlash, setFinishFlash] = useState(false)
+  const wasRunning = useRef(run?.status === 'running')
+  useEffect(() => {
+    const running = state.plan_run?.status === 'running'
+    if (wasRunning.current && !running && state.plan) setFinishFlash(true)
+    wasRunning.current = running
+  }, [state.plan_run?.status, state.plan])
+  // clear the flash on its own timer, keyed on the flash itself, so a re-render mid-flash (e.g. a refetch changing the
+  // plan's identity) can't drop the timeout and leave the check-mark stuck on screen (review 17 Dec)
+  useEffect(() => {
+    if (!finishFlash) return
+    const t = setTimeout(() => setFinishFlash(false), 1100)
+    return () => clearTimeout(t)
+  }, [finishFlash])
+
+  if (run?.status === 'running')
+    return (
+      <RunProgress
+        run={run}
+        what="plan"
+        wait={{ doing: doingForRun('plan', run), nuggets: waitNuggets(state), leadTips: ['Usually 10 to 20 minutes — you can leave the page; it keeps going.'] }}
+      />
+    )
+  if (finishFlash && plan) return <WaitDone what="plan" />
   if (!plan) {
     if (run?.status === 'failed') return <RunFailed run={run} what="plan" busy={!!busy} onRetry={() => onMakePlan()} />
     return (
@@ -548,9 +574,19 @@ function planTurnItems({
     done: !without && !writingNew,
     detail:
       writingNew
-        ? `${wordsRun?.stage_label ?? 'Writing'}… about a minute for every three jobs. You can keep working.`
+        ? (
+          <div className="flex flex-col gap-1">
+            <span>{`${wordsRun?.stage_label ?? 'Writing'}… about a minute for every three jobs. You can keep working.`}</span>
+            <WaitLine doing={DOING_WORDS} nuggets={waitNuggets(state)} />
+          </div>
+        )
         : autoWriting
-          ? `Starting on the ${without} jobs without final words. About a minute for every three jobs; you can keep working.`
+          ? (
+            <div className="flex flex-col gap-1">
+              <span>{`Starting on the ${without} jobs without final words. About a minute for every three jobs; you can keep working.`}</span>
+              <WaitLine doing={DOING_WORDS} nuggets={waitNuggets(state)} />
+            </div>
+          )
           : afterQuestions
             ? 'Mia writes the finished copy for every job by herself once you press Looks right on Jobs & budget.'
             : wordsRun?.status === 'failed'

@@ -5,6 +5,7 @@ import { Button } from '../../../components/button'
 import type { Brief, BriefField, BuildState, KpiGroup } from '../types'
 import { kpiValue } from './kpi-picker'
 import { Card, Chip, Linked, NeedsYou, RunFailed, RunProgress, channelLabel, day, money } from './parts'
+import { doingForRun, waitNuggets } from './wait'
 import { AskMia, askMia, Fold, PrimaryAction, YourTurn, type TurnItem } from './your-turn'
 import { RulesLine } from './rules-line'
 
@@ -116,7 +117,8 @@ export function BriefTab({ state, kpiGroups, busy, onSave, onRedraft, onMakePlan
   const shows = (f: string) => !part || (part === 'context' && ['read', 'words', 'rules'].includes(f))
 
   if (!state.brief) {
-    if (run?.status === 'running') return <RunProgress run={run} what="brief" />
+    if (run?.status === 'running')
+      return <RunProgress run={run} what="brief" wait={{ doing: doingForRun('brief', run), nuggets: waitNuggets(state), leadTips: ['About a minute or two.'] }} />
     if (run?.status === 'failed') return <RunFailed run={run} what="brief" busy={!!busy} onRetry={() => onRedraft([])} />
     return null
   }
@@ -256,7 +258,9 @@ export function BriefTab({ state, kpiGroups, busy, onSave, onRedraft, onMakePlan
 
   return (
     <div className="flex flex-col gap-4">
-      {run?.status === 'running' ? <RunProgress run={run} what="brief" /> : null}
+      {run?.status === 'running' ? (
+        <RunProgress run={run} what="brief" wait={{ doing: doingForRun('brief', run), nuggets: waitNuggets(state), leadTips: ['About a minute or two.'] }} />
+      ) : null}
       {run?.status === 'failed' ? (
         <RunFailed run={run} what="brief" busy={!!busy} onRetry={() => onRedraft([])} />
       ) : null}

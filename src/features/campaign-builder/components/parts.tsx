@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AlertTriangle } from '../../../components/icon/alert-triangle'
 import type { BuildRun } from '../types'
+import { WaitLine } from './wait-line'
 
 // Small shared pieces of the campaign page. "Needs you" items always use the same amber
 // pattern (plan §8.2): ⚠ + words + amber border, from the utility-warning tokens that have
@@ -149,7 +150,7 @@ function smoothShare(kind: string, stage: string | null, secsInStage: number): n
   return Math.min(99, ((before + share * 0.95 * inStep) / total) * 100)
 }
 
-export function RunProgress({ run, what }: { run: BuildRun; what: string }) {
+export function RunProgress({ run, what, wait }: { run: BuildRun; what: string; wait?: { doing: string | null; nuggets: string[]; leadTips?: string[] } }) {
   const [now, setNow] = useState(() => Date.now())
   // when this page first saw the current step (the server keeps the step, not when it started)
   const [stepSeen, setStepSeen] = useState<{ stage: string | null; at: number }>(() => ({ stage: run.stage, at: Date.now() }))
@@ -187,14 +188,23 @@ export function RunProgress({ run, what }: { run: BuildRun; what: string }) {
         ) : null}
       </div>
       {pct != null ? (
-        <div className="h-2 w-full overflow-hidden rounded-full bg-tertiary" aria-hidden="true">
+        <div className="relative h-2 w-full overflow-hidden rounded-full bg-tertiary" aria-hidden="true">
           <div className="h-full rounded-full bg-brand-solid transition-[width] duration-1000 ease-linear" style={{ width: `${pct}%` }} />
+          {/* a soft sheen glides across so the bar reads 'alive' even when the step sits (#18); off under reduce-motion */}
+          <div
+            className="wait-sheen pointer-events-none absolute inset-0"
+            style={{ background: 'linear-gradient(100deg, transparent 20%, rgba(255,255,255,0.5) 50%, transparent 80%)' }}
+          />
         </div>
       ) : null}
-      <p className="paragraph-xs text-tertiary">
-        {/* real runs: 4 to 11 minutes on live (Nov 2026), 10 and 14+ minutes on the DFSA tests (24 Nov) */}
-        {what === 'plan' ? 'Usually 10 to 20 minutes. You can leave the page; it keeps going.' : 'About a minute or two.'}
-      </p>
+      {wait ? (
+        <WaitLine doing={wait.doing} nuggets={wait.nuggets} leadTips={wait.leadTips} />
+      ) : (
+        <p className="paragraph-xs text-tertiary">
+          {/* real runs: 4 to 11 minutes on live (Nov 2026), 10 and 14+ minutes on the DFSA tests (24 Nov) */}
+          {what === 'plan' ? 'Usually 10 to 20 minutes. You can leave the page; it keeps going.' : 'About a minute or two.'}
+        </p>
+      )}
     </Card>
   )
 }
