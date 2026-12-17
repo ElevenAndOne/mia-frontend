@@ -208,9 +208,9 @@ export function PlanTab({ state, kpiGroups, kpiError = null, busy, onEdit, onMak
                 {pmPhases.has(p.phase) ? <Chip tone="pm">your amount</Chip> : null}
                 <p className="paragraph-xs text-tertiary">{p.channels.map(channelLabel).join(' · ')}</p>
                 {p.objective ? (
-                  <details className="paragraph-xs text-secondary">
-                    <summary className="cursor-pointer line-clamp-2">{p.objective}</summary>
-                    <p className="mt-1">{p.objective}</p>
+                  <details className="group paragraph-xs text-secondary">
+                    {/* clamped when closed, full when open - shown once, not a clamped line plus a full copy (#20) */}
+                    <summary className="cursor-pointer line-clamp-2 group-open:line-clamp-none">{p.objective}</summary>
                   </details>
                 ) : null}
                 {(sp?.channels ?? []).some((c) => c.phase === p.phase) ? (
@@ -1691,6 +1691,7 @@ function BudgetField({
     <label className="flex items-center gap-1 paragraph-xs text-tertiary">
       <span className="sr-only">Budget</span>{moneySign(currency).trim()}
       <Field
+        amount
         className="w-24 rounded-md border border-secondary bg-primary px-2 py-1 paragraph-sm text-primary text-right"
         value={value}
         placeholder="budget"
@@ -1756,6 +1757,7 @@ function Target({
           <span className="paragraph-sm text-primary">{kpiValue(t.value, t.unit, currency)}</span>
         ) : (
           <Field
+            amount
             aria-label={`${t.kpi_name} target`}
             className="w-24 rounded-md border border-secondary bg-primary px-2 py-1 paragraph-sm text-primary text-right"
             placeholder="target"
@@ -1891,6 +1893,7 @@ function Job({
         ) : (
           <label className="flex items-center gap-1">
             <Field
+              amount
               aria-label={`${a.name} credits`}
               className={`w-16 rounded-md bg-primary px-2 py-1 text-right paragraph-sm text-primary ${noRate ? 'border-2 border-utility-warning-300' : 'border border-secondary'}`}
               placeholder="?"
