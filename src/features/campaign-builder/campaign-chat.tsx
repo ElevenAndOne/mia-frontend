@@ -8,6 +8,7 @@ import { buildKey } from './use-build'
 import { ASK_EVENT, clearFocus, type AskFocus } from './components/your-turn'
 import { PendingCardList } from './pending-cards'
 import { chatCards, type Pending } from './pending'
+import { answerNoteFor, noteHasMore, type AnswerNote } from './answer-note'
 
 // The chat docked beside the campaign page (plan §8.3). It is the campaign's own chat: one
 // conversation per campaign, reopened from the page. Mia sees the brief and the draft plan and
@@ -66,8 +67,9 @@ export function CampaignChat({
   // What the last answer changed in the plan, while it can still be undone (the PM answered, so it was applied)
   answerUndo?: { id: string; label: string } | null
   onUndoAnswer?: (questionId: string) => Promise<unknown>
-  // Mia's lines about the PM's answers (saved in the history by the server), and how many she's still applying
-  answerNotes?: { nid: string; text: string }[]
+  // Mia's lines about the PM's answers (saved in the history by the server), and how many she's still applying.
+  // full/deliverable let the chat line show the job as a chip and a "Show more" for the whole change (#19).
+  answerNotes?: AnswerNote[]
   readingAnswers?: number
 }) {
   const { sessionId, activeWorkspace, user } = useSession()
@@ -335,7 +337,15 @@ export function CampaignChat({
               </button>
             </p>
           ) : (
-            <ChatMarkdown key={i} content={m.content} className="paragraph-sm text-primary" />
+            (() => {
+              // An "Applied. …" answer note (live or reloaded) renders rich: a deliverable chip and "Show more" (#19).
+              const note = m.role === 'assistant' ? answerNoteFor(m.content, answerNotes) : undefined
+              return note ? (
+                <AnswerNoteLine key={i} note={note} />
+              ) : (
+                <ChatMarkdown key={i} content={m.content} className="paragraph-sm text-primary" />
+              )
+            })()
           ),
         )}
         {loading ? (
@@ -499,6 +509,32 @@ function UserMessage({ content }: { content: string }) {
     <div className="self-end max-w-[85%] flex flex-col items-end gap-1">
       <span className="rounded-md bg-brand-primary px-2 py-0.5 paragraph-xs text-brand-secondary">About: {label}</span>
       <p className="rounded-xl bg-secondary px-3 py-2 paragraph-sm text-primary whitespace-pre-wrap">{rest.join('\n\n')}</p>
+    </div>
+  )
+}
+
+// A line about a change the PM applied (#19): the old "Applied. …" inline prefix is dropped; the job it was about shows
+// as a chip, and a closed-by-default "Show more" reveals the whole change when the line was shortened.
+function AnswerNoteLine({ note }: { note: AnswerNote }) {
+  const [open, setOpen] = useState(false)
+  const more = noteHasMore(note.text, note.full)
+  return (
+    <div className="flex flex-col gap-1">
+      {note.deliverable ? (
+        <span className="self-start rounded-md bg-secondary px-2 py-0.5 paragraph-xs text-secondary [overflow-wrap:anywhere]">
+          {note.deliverable}
+        </span>
+      ) : null}
+      <ChatMarkdown content={open && note.full ? note.full : note.text} className="paragraph-sm text-primary" />
+      {more ? (
+        <button
+          type="button"
+          className="self-start paragraph-xs text-tertiary underline hover:text-primary"
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? 'Show less' : 'Show more'}
+        </button>
+      ) : null}
     </div>
   )
 }

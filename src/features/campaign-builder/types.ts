@@ -334,8 +334,9 @@ export interface BuildState {
   auto_words?: boolean // jobs Mia writes or rewrites by herself on her next check (build_service.auto_words_todo)
   // What the last answer changed in the plan, while it can still be undone exactly (build_service.answer_undo_view)
   answer_undo?: { id: string; label: string } | null
-  // Mia's lines about recent answers (also saved in the chat's history), and how many answers she's still applying
-  answer_notes?: { nid: string; id: string; text: string; at: string }[]
+  // Mia's lines about recent answers (also saved in the chat's history), and how many answers she's still applying.
+  // full: the whole change, for "Show more"; deliverable: the job/asset the card was about, shown as a chip (#19)
+  answer_notes?: { nid: string; id: string; text: string; at: string; full?: string; deliverable?: string }[]
   reading_answers?: number
   // findings (their page labels) Mia is writing a fix for, and why a fix couldn't be made (build_service.start_fix_finding)
   fixing?: string[]
