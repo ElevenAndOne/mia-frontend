@@ -483,11 +483,42 @@ export interface DeckRead {
   note?: string | null
 }
 
-// The client's deck or brief as text (PDF, PowerPoint, Word, text). Slides that are pictures are transcribed.
+// A deck read: 'done' comes back with the text; a picture-only PDF comes back 'reading' with a deck_id to poll.
+interface DeckJobRead extends Partial<DeckRead> {
+  status: 'done' | 'reading' | 'failed'
+  deck_id?: string
+  error?: string
+}
+
+const deckSleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// The client's deck or brief as text (PDF, PowerPoint, Word, text). Slides that are pictures are transcribed by
+// Claude on a background job the page polls, so a big picture-deck never hits the gateway's ~100s request timeout
+// (H1, 18 Dec). The poll is hidden here, so callers still just await a finished DeckRead.
 export async function readDeck(sessionId: string, tenantId: string, file: File): Promise<DeckRead> {
   const form = new FormData()
   form.append('file', file)
-  return check(await apiFetch(`${base(tenantId)}/deck`, { method: 'POST', headers: { 'X-Session-ID': sessionId }, body: form }))
+  const first: DeckJobRead = await check(
+    await apiFetch(`${base(tenantId)}/deck`, { method: 'POST', headers: { 'X-Session-ID': sessionId }, body: form }),
+  )
+  if (first.status === 'done') return first as DeckRead
+  const deckId = first.deck_id
+  if (!deckId) throw new Error('could not be read')
+  // poll until the background read finishes; ~6 min cap (parallel transcription is about one batch, well under).
+  // A failed poll (a blip, or a deploy restart — the very thing this design survives) is swallowed: the backend
+  // keeps the row's images and resumes the read, so we keep polling rather than drop the upload.
+  for (let i = 0; i < 150; i++) {
+    await deckSleep(2500)
+    let r: DeckJobRead
+    try {
+      r = await check(await apiFetch(`${base(tenantId)}/deck/${deckId}`, { headers: { 'X-Session-ID': sessionId } }))
+    } catch {
+      continue
+    }
+    if (r.status === 'done') return r as DeckRead
+    if (r.status === 'failed') throw new Error(r.error || 'could not be read')
+  }
+  throw new Error('still reading — add it again in a moment')
 }
 
 export async function repricePlan(sessionId: string, tenantId: string, campaignId: string): Promise<{ priced: number; jobs: number }> {
