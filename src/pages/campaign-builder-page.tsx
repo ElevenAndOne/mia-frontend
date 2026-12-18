@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '../components/button'
+import { Paperclip } from '../components/icon/paperclip'
 import { TopBar } from '../components/top-bar'
 import { useSession } from '../contexts/session-context'
 import { readDeck, saveAdCountries, showOnHome, startBuild, type ClientType, type DeckRead } from '../features/campaign-builder/api'
@@ -125,11 +126,7 @@ function NewBuild() {
         >
           <div>
             <h1 className="subheading-md text-primary">What's the campaign?</h1>
-            <p className="paragraph-sm text-tertiary mt-1">
-              Write it the way you'd tell the team: the goal, dates, budget, channels, anything that must or must not
-              happen. A line is enough; Mia reads {activeWorkspace?.name ?? 'the client'}'s history, results and brand and
-              drafts the brief for you to check.
-            </p>
+            <p className="paragraph-sm text-tertiary mt-1">A line is enough — Mia drafts the brief for you to check.</p>
           </div>
           <div className="flex flex-col gap-1">
             <div role="radiogroup" aria-label="Client type" className="inline-flex self-start rounded-lg border border-secondary bg-primary p-0.5">
@@ -157,8 +154,8 @@ function NewBuild() {
             </div>
             <p className="paragraph-xs text-tertiary">
               {clientType === 'bpo'
-                ? "BPO: the client's document is the brief. Mia only flags what blocks the work. No targets or ad budget."
-                : 'Campaign: Mia plans it with you, with targets and the ad budget.'}
+                ? "The client's document is the brief."
+                : 'Mia plans it with targets and budget.'}
             </p>
           </div>
           <label htmlFor="pm-text" className="sr-only">
@@ -199,12 +196,9 @@ function NewBuild() {
                 </button>
               </span>
             ))}
-            <label className="self-start cursor-pointer paragraph-sm text-secondary underline">
-              {reading
-                ? `Reading ${reading}… (slides that are pictures take a minute)`
-                : files.length
-                  ? 'Add another document'
-                  : 'Add brief or deck'}
+            <label className="self-start inline-flex cursor-pointer items-center gap-1.5 paragraph-sm text-secondary hover:text-primary">
+              <Paperclip size={16} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+              {reading ? `Reading ${reading}…` : files.length ? 'Add another' : 'Attach a brief or deck'}
               <input
                 type="file"
                 multiple
