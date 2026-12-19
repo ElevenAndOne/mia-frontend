@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useSession } from '../../../contexts/session-context'
 import { apiFetch } from '../../../utils/api'
@@ -42,6 +42,13 @@ export const useWorkspaceSettingsPage = () => {
       : (wsParam && availableWorkspaces.some((w) => w.tenant_id === wsParam) ? wsParam : null) ??
         activeWorkspace?.tenant_id ??
         null
+  // Basic: a link from Mia on WhatsApp names its business (?ws=<id>&tab=brand, 17 Dec 2026). An owner of two
+  // businesses lands on the one the message was about, never on whichever was open last.
+  useEffect(() => {
+    if (!isBasic || !wsParam || wsParam === activeWorkspace?.tenant_id) return
+    if (availableWorkspaces.some((w) => w.tenant_id === wsParam))
+      void switchWorkspace(wsParam, window.location.pathname + window.location.search)
+  }, [isBasic, wsParam, activeWorkspace?.tenant_id, availableWorkspaces, switchWorkspace])
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [showCreateInviteModal, setShowCreateInviteModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)

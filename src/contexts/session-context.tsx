@@ -62,7 +62,7 @@ export interface SessionActions {
   selectAccount: (accountId: string) => Promise<boolean>
   refreshAccounts: () => Promise<void>
   createWorkspace: (name: string) => Promise<Workspace | null>
-  switchWorkspace: (tenantId: string) => Promise<boolean>
+  switchWorkspace: (tenantId: string, landing?: string) => Promise<boolean>
   deleteWorkspace: (tenantId: string) => Promise<boolean>
   refreshWorkspaces: () => Promise<void>
   clearError: () => void
@@ -962,13 +962,14 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
   // credentials, selected account) in a single clean pass — no stale React state,
   // no burst of parallel API calls that exhaust the DB connection pool.
   const switchWorkspaceFn = useCallback(
-    async (tenantId: string): Promise<boolean> => {
+    async (tenantId: string, landing?: string): Promise<boolean> => {
       if (!state.sessionId) return false
 
       try {
         await workspaceService.switchWorkspace(state.sessionId, tenantId)
-        // Full page reload — initializeSession will query backend for new workspace context
-        window.location.href = '/home'
+        // Full page reload — initializeSession will query backend for new workspace context. ``landing``: a path in
+        // this app to reload onto (a link from Mia naming its business and page), else home.
+        window.location.href = landing && landing.startsWith('/') && !landing.startsWith('//') ? landing : '/home'
         return true
       } catch (error) {
         logger.error('[SESSION] Switch workspace error:', error)
