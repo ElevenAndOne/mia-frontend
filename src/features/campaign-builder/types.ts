@@ -371,6 +371,8 @@ export interface KpiGroup {
 export type PlanOp =
   | { op: 'set_target'; key: string; value: number | string | null; no_target?: boolean; estimate_note?: string }
   | { op: 'close_note'; text: string }
+  // "It's fine" on a finding of Mia's check: it leaves, and the same job and decision never comes back (Josh 19 Dec)
+  | { op: 'settle_finding'; job: string; job_id?: string; where?: string; decision: string }
   | { op: 'confirm_jobs' }
   | { op: 'add_kpi'; phase: string; kpi_key: string }
   | { op: 'remove_kpi'; key: string }

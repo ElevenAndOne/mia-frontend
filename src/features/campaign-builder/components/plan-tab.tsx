@@ -980,11 +980,24 @@ function planTurnItems({
             key: `${x.job}-${x.where}-${x.decision}`,
             node: (
               <div className="flex flex-col gap-2 paragraph-sm text-primary">
-                <span className="min-w-0">
-                  {/* the title names the job when there's one finding: not said twice (24 Nov) */}
-                  {breaks.length > 1 ? <span className="font-medium">{x.job}: </span> : null}
-                  {x.how}
-                  <span className="block paragraph-xs text-tertiary">You decided: {x.decision}</span>
+                <span className="flex flex-wrap items-start justify-between gap-2">
+                  <span className="min-w-0 flex-1">
+                    {/* the title names the job when there's one finding: not said twice (24 Nov) */}
+                    {breaks.length > 1 ? <span className="font-medium">{x.job}: </span> : null}
+                    {x.how}
+                    <span className="block paragraph-xs text-tertiary">You decided: {x.decision}</span>
+                  </span>
+                  {/* the job stays as it is, and Mia never raises this again (Josh 19 Dec) */}
+                  <button
+                    type="button"
+                    disabled={busy === 'edit' || checking}
+                    onClick={() =>
+                      onEdit([{ op: 'settle_finding', job: x.job, job_id: x.job_id, where: x.where, decision: x.decision }])
+                    }
+                    className="paragraph-xs underline text-secondary hover:text-primary disabled:opacity-50"
+                  >
+                    It's fine
+                  </button>
                 </span>
                 {holder >= 0 ? (
                   <p className="paragraph-sm text-secondary">
