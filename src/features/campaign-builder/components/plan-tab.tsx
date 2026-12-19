@@ -1482,7 +1482,9 @@ function PlanQuestion({
     <li className="flex flex-col gap-2 rounded-lg border border-secondary bg-primary px-3 py-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <span className="paragraph-sm text-primary font-medium">{q.about ? String(q.about) : 'Question'}</span>
+          {/* sentence-case the header: some about labels are LLM-written lowercase ("conversion tracking"), so capitalise
+              the first letter on display for one consistent look next to the hardcoded ones ("Production") */}
+          <span className="paragraph-sm text-primary font-medium">{q.about ? String(q.about).charAt(0).toUpperCase() + String(q.about).slice(1) : 'Question'}</span>
           {q.impact === 'changes_the_plan' ? <Chip tone="mia">changes the plan</Chip> : null}
           <span className="block paragraph-xs text-secondary">{q.question}</span>
           {q.unclear ? (
